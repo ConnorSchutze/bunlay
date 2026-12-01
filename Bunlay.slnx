@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bunlay.App/Bunlay.App.csproj" />
+    <Project Path="src/Bunlay.Core/Bunlay.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bunlay.Core.Tests/Bunlay.Core.Tests.csproj" />
+  </Folder>
+</Solution>
