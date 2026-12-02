@@ -1,0 +1,219 @@
+using System.Text.Json;
+
+namespace Bunlay.Core.Characters;
+
+/// <summary>Reads and validates 1 character folder.</summary>
+public static class ManifestLoader
+{
+    public const int SupportedFormatVersion = 1;
+    public const string RequiredAnimation = "idle";
+
+    private static readonly string[] AllowedDirections = ["front", "back", "left", "right"];
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    public static CharacterManifest Load(string characterDirectory)
+    {
+        string manifestPath = Path.Combine(characterDirectory, "manifest.json");
+        if (!File.Exists(manifestPath))
+        {
+            throw new ManifestException(characterDirectory, ["manifest.json is absent."]);
+        }
+
+        ManifestDto? dto;
+        try
+        {
+            dto = JsonSerializer.Deserialize<ManifestDto>(
+                File.ReadAllText(manifestPath), JsonOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new ManifestException(
+                characterDirectory, [$"manifest.json is not valid JSON: {exception.Message}"]);
+        }
+        if (dto is null)
+        {
+            throw new ManifestException(characterDirectory, ["manifest.json is empty."]);
+        }
+
+        // The format gate comes first. For an unknown format, field
+        // validation would report nonsense errors.
+        if (dto.FormatVersion != SupportedFormatVersion)
+        {
+            throw new ManifestException(characterDirectory,
+                [$"formatVersion is {dto.FormatVersion}; this build reads format {SupportedFormatVersion}."]);
+        }
+
+        List<string> errors = [];
+
+        if (string.IsNullOrWhiteSpace(dto.Name))
+        {
+            errors.Add("name is absent or empty.");
+        }
+
+        int frameWidth = 0;
+        int frameHeight = 0;
+        if (dto.FrameSize is not { Length: 2 } size || size[0] < 1 || size[1] < 1)
+        {
+            errors.Add("frameSize must be 2 positive numbers: [width, height].");
+        }
+        else
+        {
+            frameWidth = size[0];
+            frameHeight = size[1];
+        }
+
+        Dictionary<string, AnimationSpec> animations = [];
+        if (dto.Animations is null || dto.Animations.Count == 0)
+        {
+            errors.Add("animations is absent or empty.");
+        }
+        else
+        {
+            if (!dto.Animations.ContainsKey(RequiredAnimation))
+            {
+                errors.Add($"The required animation \"{RequiredAnimation}\" is absent.");
+            }
+            foreach ((string name, AnimationDto animation) in dto.Animations)
+            {
+                AnimationSpec? spec = ValidateAnimation(
+                    characterDirectory, name, animation, frameWidth, frameHeight, errors);
+                if (spec is not null)
+                {
+                    animations[name] = spec;
+                }
+            }
+        }
+
+        Dictionary<string, BehaviorSpec> behaviors = [];
+        foreach ((string name, BehaviorDto behavior) in dto.Behaviors ?? [])
+        {
+            if (double.IsNaN(behavior.Weight) || behavior.Weight < 0)
+            {
+                errors.Add($"Behavior \"{name}\": weight must be 0 or greater.");
+            }
+            else
+            {
+                behaviors[name] = new BehaviorSpec(behavior.Weight);
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ManifestException(characterDirectory, errors);
+        }
+
+        return new CharacterManifest(
+            dto.FormatVersion, dto.Name!, frameWidth, frameHeight, animations, behaviors);
+    }
+
+    private static AnimationSpec? ValidateAnimation(
+        string characterDirectory,
+        string name,
+        AnimationDto dto,
+        int frameWidth,
+        int frameHeight,
+        List<string> errors)
+    {
+        int errorCountBefore = errors.Count;
+
+        if (string.IsNullOrWhiteSpace(dto.Sheet))
+        {
+            errors.Add($"Animation \"{name}\": sheet is absent or empty.");
+        }
+        if (dto.Frames < 1)
+        {
+            errors.Add($"Animation \"{name}\": frames must be 1 or greater.");
+        }
+        if (double.IsNaN(dto.Fps) || dto.Fps <= 0)
+        {
+            errors.Add($"Animation \"{name}\": fps must be greater than 0.");
+        }
+
+        string[] directions = dto.Directions ?? ["front"];
+        if (directions.Length == 0)
+        {
+            errors.Add($"Animation \"{name}\": directions is empty.");
+        }
+        foreach (string direction in directions)
+        {
+            if (!AllowedDirections.Contains(direction))
+            {
+                errors.Add(
+                    $"Animation \"{name}\": direction \"{direction}\" is unknown. "
+                    + $"Allowed: {string.Join(", ", AllowedDirections)}.");
+            }
+        }
+        if (directions.Distinct().Count() != directions.Length)
+        {
+            errors.Add($"Animation \"{name}\": directions contains a duplicate.");
+        }
+
+        string? sheetPath = null;
+        if (!string.IsNullOrWhiteSpace(dto.Sheet))
+        {
+            string root = Path.GetFullPath(characterDirectory);
+            string candidate = Path.GetFullPath(Path.Combine(root, dto.Sheet));
+            if (!candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Animation \"{name}\": sheet points outside the character folder.");
+            }
+            else if (!File.Exists(candidate))
+            {
+                errors.Add($"Animation \"{name}\": sheet file '{dto.Sheet}' is absent.");
+            }
+            else
+            {
+                sheetPath = candidate;
+            }
+        }
+
+        if (sheetPath is not null && errors.Count == errorCountBefore && frameWidth > 0)
+        {
+            try
+            {
+                (int width, int height) = PngInfo.ReadSize(sheetPath);
+                int expectedWidth = frameWidth * dto.Frames;
+                int expectedHeight = frameHeight * directions.Length;
+                if (width != expectedWidth || height != expectedHeight)
+                {
+                    errors.Add(
+                        $"Animation \"{name}\": sheet is {width}x{height}, "
+                        + $"but frames={dto.Frames} and {directions.Length} direction(s) "
+                        + $"at {frameWidth}x{frameHeight} require {expectedWidth}x{expectedHeight}.");
+                }
+            }
+            catch (InvalidDataException exception)
+            {
+                errors.Add($"Animation \"{name}\": {exception.Message}");
+            }
+        }
+
+        if (errors.Count > errorCountBefore)
+        {
+            return null;
+        }
+        return new AnimationSpec(sheetPath!, dto.Frames, dto.Fps, dto.Loop ?? true, directions);
+    }
+
+    private sealed record ManifestDto(
+        int FormatVersion,
+        string? Name,
+        int[]? FrameSize,
+        Dictionary<string, AnimationDto>? Animations,
+        Dictionary<string, BehaviorDto>? Behaviors);
+
+    private sealed record AnimationDto(
+        string? Sheet,
+        int Frames,
+        double Fps,
+        bool? Loop,
+        string[]? Directions);
+
+    private sealed record BehaviorDto(double Weight);
+}
