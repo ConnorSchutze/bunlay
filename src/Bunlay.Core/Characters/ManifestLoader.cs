@@ -5,7 +5,10 @@ namespace Bunlay.Core.Characters;
 /// <summary>Reads and validates 1 character folder.</summary>
 public static class ManifestLoader
 {
+    /// <summary>The manifest format this build reads.</summary>
     public const int SupportedFormatVersion = 1;
+
+    /// <summary>The animation every character must have.</summary>
     public const string RequiredAnimation = "idle";
 
     private static readonly string[] AllowedDirections = ["front", "back", "left", "right"];
@@ -17,6 +20,9 @@ public static class ManifestLoader
         AllowTrailingCommas = true,
     };
 
+    /// <summary>Loads and validates the character in the given folder.</summary>
+    /// <returns>The validated manifest, with absolute sheet paths.</returns>
+    /// <exception cref="ManifestException">The character is not valid.</exception>
     public static CharacterManifest Load(string characterDirectory)
     {
         string manifestPath = Path.Combine(characterDirectory, "manifest.json");
