@@ -24,11 +24,17 @@ public sealed class TrayIcon : IDisposable
 
         _icon = new NotifyIcon
         {
-            Text = "Bunlay",
+            Text = AppInfo.Name,
             Icon = DrawPlaceholderIcon(),
             ContextMenuStrip = menu,
             Visible = true,
         };
+    }
+
+    /// <summary>Shows a short notification near the tray.</summary>
+    public void ShowNotification(string text)
+    {
+        _icon.ShowBalloonTip(5000, AppInfo.Name, text, ToolTipIcon.Warning);
     }
 
     public void Dispose()

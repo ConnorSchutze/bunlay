@@ -17,4 +17,11 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
   </ItemGroup>
+
+  <!-- Copy the repository characters next to the exe. -->
+  <ItemGroup>
+    <None Include="..\..\assets\characters\**\*"
+          Link="characters\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

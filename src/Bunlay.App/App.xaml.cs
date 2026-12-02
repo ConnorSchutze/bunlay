@@ -1,18 +1,76 @@
 using System.Windows;
+using Bunlay.App.Characters;
+using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
 
 public partial class App : Application
 {
+    // The manifest name of the character to show.
+    private const string StartCharacter = "Miffy";
+
     private TrayIcon? _trayIcon;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         PetWindow window = new();
+        List<string> failures = [];
+        if (!TryLoadCharacter(window, failures))
+        {
+            Shutdown();
+            return;
+        }
         window.Show();
         _trayIcon = new TrayIcon(window);
+        if (failures.Count > 0)
+        {
+            _trayIcon.ShowNotification(failures.Count == 1
+                ? "1 character failed to load."
+                : $"{failures.Count} characters failed to load.");
+        }
     }
+
+    /// <summary>Loads the installed characters and shows the selected
+    /// one.</summary>
+    /// <returns>False when the application cannot continue.</returns>
+    private static bool TryLoadCharacter(PetWindow window, List<string> failures)
+    {
+        List<CharacterManifest> available = [];
+        foreach (string directory in CharacterLocator.FindAll())
+        {
+            try
+            {
+                available.Add(ManifestLoader.Load(directory));
+            }
+            catch (ManifestException exception)
+            {
+                failures.Add(FormatFailure(directory, exception.Errors));
+            }
+        }
+
+        CharacterManifest? character = available.FirstOrDefault(c =>
+            string.Equals(c.Name, StartCharacter, StringComparison.OrdinalIgnoreCase));
+        if (character is null)
+        {
+            string message = $"The character \"{StartCharacter}\" is not available. "
+                + "The application closes.";
+            if (failures.Count > 0)
+            {
+                message += Environment.NewLine + Environment.NewLine
+                    + string.Join(Environment.NewLine + Environment.NewLine, failures);
+            }
+            MessageBox.Show(message, AppInfo.Name);
+            return false;
+        }
+        window.AttachCharacter(character);
+        return true;
+    }
+
+    /// <summary>Formats 1 broken character as a list for display.</summary>
+    private static string FormatFailure(string directory, IReadOnlyList<string> errors) =>
+        $"The character at '{directory}' is not valid:" + Environment.NewLine
+        + "- " + string.Join(Environment.NewLine + "- ", errors);
 
     protected override void OnExit(ExitEventArgs e)
     {
