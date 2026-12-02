@@ -1,0 +1,50 @@
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace Bunlay.App;
+
+/// <summary>The tray icon and its menu. Owns 1 NotifyIcon.</summary>
+public sealed class TrayIcon : IDisposable
+{
+    private readonly NotifyIcon _icon;
+
+    public TrayIcon(PetWindow window)
+    {
+        ContextMenuStrip menu = new();
+
+        ToolStripMenuItem clickThrough = new("Click-through") { CheckOnClick = true };
+        clickThrough.CheckedChanged += (_, _) => window.SetClickThrough(clickThrough.Checked);
+
+        ToolStripMenuItem quit = new("Quit");
+        quit.Click += (_, _) => System.Windows.Application.Current.Shutdown();
+
+        menu.Items.Add(clickThrough);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(quit);
+
+        _icon = new NotifyIcon
+        {
+            Text = "Bunlay",
+            Icon = DrawPlaceholderIcon(),
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+    }
+
+    public void Dispose()
+    {
+        _icon.Visible = false;
+        _icon.Dispose();
+    }
+
+    private static Icon DrawPlaceholderIcon()
+    {
+        // The icon handle stays alive for the process lifetime; Windows
+        // frees it at process exit.
+        using Bitmap bitmap = new(16, 16);
+        using Graphics graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.Transparent);
+        graphics.FillEllipse(Brushes.Pink, 1, 1, 14, 14);
+        return Icon.FromHandle(bitmap.GetHicon());
+    }
+}
