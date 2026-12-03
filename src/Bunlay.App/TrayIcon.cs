@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using Bunlay.App.Settings;
 using Bunlay.Core.Characters;
@@ -69,7 +70,7 @@ public sealed class TrayIcon : IDisposable
         _icon = new NotifyIcon
         {
             Text = AppInfo.Name,
-            Icon = DrawPlaceholderIcon(),
+            Icon = LoadIcon(),
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -145,7 +146,7 @@ public sealed class TrayIcon : IDisposable
     /// <summary>Shows a short notification near the tray.</summary>
     public void ShowNotification(string text)
     {
-        _icon.ShowBalloonTip(5000, AppInfo.Name, text, ToolTipIcon.Warning);
+        _icon.ShowBalloonTip(5000, AppInfo.Name, text, ToolTipIcon.None);
     }
 
     /// <summary>Removes the icon from the tray.</summary>
@@ -155,16 +156,9 @@ public sealed class TrayIcon : IDisposable
         _icon.Dispose();
     }
 
-    /// <summary>Draws the icon in code until a real icon file exists.</summary>
-    /// <returns>A 16 by 16 icon.</returns>
-    private static Icon DrawPlaceholderIcon()
-    {
-        // The icon handle stays alive for the process lifetime; Windows
-        // frees it at process exit.
-        using Bitmap bitmap = new(16, 16);
-        using Graphics graphics = Graphics.FromImage(bitmap);
-        graphics.Clear(Color.Transparent);
-        graphics.FillEllipse(Brushes.Pink, 1, 1, 14, 14);
-        return Icon.FromHandle(bitmap.GetHicon());
-    }
+    /// <summary>Loads the application icon from the file next to the exe.</summary>
+    /// <returns>The icon.</returns>
+    /// <exception cref="FileNotFoundException">The icon file is absent.</exception>
+    private static Icon LoadIcon() =>
+        new(Path.Combine(AppContext.BaseDirectory, "Assets", "bunlay.ico"));
 }
