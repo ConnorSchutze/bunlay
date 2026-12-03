@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using Bunlay.App.Settings;
 
 namespace Bunlay.App;
 
@@ -8,14 +9,39 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayIcon(PetWindow window)
+    public TrayIcon(PetWindow window, AppSettings settings, Action save)
     {
         ContextMenuStrip menu = new();
 
         ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
         pause.CheckedChanged += (_, _) => window.SetPaused(pause.Checked);
 
-        ToolStripMenuItem activity = BuildActivityMenu(window);
+        ToolStripMenuItem activity = BuildChoiceMenu("Activity",
+            [("Calm", 0.5), ("Normal", 1), ("Lively", 2)], settings.Activity,
+            value =>
+            {
+                window.SetActivity(value);
+                settings.Activity = value;
+                save();
+            });
+
+        ToolStripMenuItem size = BuildChoiceMenu("Size",
+            [("Small", 0.75), ("Normal", 1), ("Large", 1.5)], settings.Scale,
+            value =>
+            {
+                window.SetScale(value);
+                settings.Scale = value;
+                save();
+            });
+
+        ToolStripMenuItem opacity = BuildChoiceMenu("Opacity",
+            [("Solid", 1), ("Soft", 0.75), ("Ghost", 0.5)], settings.Opacity,
+            value =>
+            {
+                window.SetOpacity(value);
+                settings.Opacity = value;
+                save();
+            });
 
         ToolStripMenuItem clickThrough = new("Click-through") { CheckOnClick = true };
         clickThrough.CheckedChanged += (_, _) => window.SetClickThrough(clickThrough.Checked);
@@ -25,6 +51,8 @@ public sealed class TrayIcon : IDisposable
 
         menu.Items.Add(pause);
         menu.Items.Add(activity);
+        menu.Items.Add(size);
+        menu.Items.Add(opacity);
         menu.Items.Add(clickThrough);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(quit);
@@ -38,27 +66,30 @@ public sealed class TrayIcon : IDisposable
         };
     }
 
-    /// <summary>Builds the activity submenu with 1 checked level.</summary>
-    /// <returns>The submenu.</returns>
-    private static ToolStripMenuItem BuildActivityMenu(PetWindow window)
+    /// <summary>Builds a submenu of exclusive choices.</summary>
+    /// <returns>The submenu, with the current value checked.</returns>
+    private static ToolStripMenuItem BuildChoiceMenu(
+        string title,
+        (string Label, double Value)[] levels,
+        double current,
+        Action<double> apply)
     {
-        ToolStripMenuItem activity = new("Activity");
-        (string Label, double Value)[] levels = [("Calm", 0.5), ("Normal", 1), ("Lively", 2)];
+        ToolStripMenuItem submenu = new(title);
         foreach ((string label, double value) in levels)
         {
-            ToolStripMenuItem item = new(label) { Checked = value == 1 };
+            ToolStripMenuItem item = new(label) { Checked = value == current };
             item.Click += (_, _) =>
             {
-                foreach (ToolStripMenuItem other in activity.DropDownItems)
+                foreach (ToolStripMenuItem other in submenu.DropDownItems)
                 {
                     other.Checked = false;
                 }
                 item.Checked = true;
-                window.SetActivity(value);
+                apply(value);
             };
-            activity.DropDownItems.Add(item);
+            submenu.DropDownItems.Add(item);
         }
-        return activity;
+        return submenu;
     }
 
     /// <summary>Shows a short notification near the tray.</summary>

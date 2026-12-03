@@ -1,5 +1,6 @@
 using System.Windows;
 using Bunlay.App.Characters;
+using Bunlay.App.Settings;
 using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
@@ -15,6 +16,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        AppSettings settings = SettingsStore.Load();
         PetWindow window = new();
         List<string> failures = [];
         if (!TryLoadCharacter(window, failures))
@@ -22,8 +24,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        window.ApplySettings(settings);
         window.Show();
-        _trayIcon = new TrayIcon(window);
+        _trayIcon = new TrayIcon(window, settings, () => SettingsStore.Save(settings));
         if (failures.Count > 0)
         {
             _trayIcon.ShowNotification(failures.Count == 1
