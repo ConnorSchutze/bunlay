@@ -1,0 +1,99 @@
+{
+  "formatVersion": 1,
+  "name": "Bunhmi",
+  "frameSize": [
+    256,
+    256
+  ],
+  "animations": {
+    "idle": {
+      "sheet": "sprites/idle.png",
+      "frames": 2,
+      "fps": 2,
+      "loop": true,
+      "directions": [
+        "front",
+        "right",
+        "left"
+      ]
+    },
+    "hop": {
+      "sheet": "sprites/hop.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "directions": [
+        "right",
+        "left"
+      ]
+    },
+    "run": {
+      "sheet": "sprites/run.png",
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "directions": [
+        "right",
+        "left"
+      ]
+    },
+    "loaf": {
+      "sheet": "sprites/loaf.png",
+      "frames": 2,
+      "fps": 2,
+      "loop": true,
+      "directions": [
+        "front"
+      ]
+    },
+    "spread": {
+      "sheet": "sprites/spread.png",
+      "frames": 3,
+      "fps": 2,
+      "loop": false,
+      "directions": [
+        "front",
+        "back",
+        "right",
+        "left"
+      ]
+    },
+    "lay": {
+      "sheet": "sprites/lay.png",
+      "frames": 2,
+      "fps": 2,
+      "loop": true,
+      "directions": [
+        "front",
+        "back",
+        "right",
+        "left"
+      ]
+    }
+  },
+  "behaviors": {
+    "hop": {
+      "weight": 0.3,
+      "speed": 45,
+      "minSeconds": 2,
+      "maxSeconds": 5
+    },
+    "run": {
+      "weight": 0.1,
+      "speed": 150,
+      "minSeconds": 1,
+      "maxSeconds": 2.5
+    },
+    "loaf": {
+      "weight": 0.3,
+      "minSeconds": 6,
+      "maxSeconds": 15
+    },
+    "spread": {
+      "weight": 0.2,
+      "minSeconds": 8,
+      "maxSeconds": 20,
+      "then": "lay"
+    }
+  }
+}
