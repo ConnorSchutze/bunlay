@@ -6,7 +6,7 @@ namespace Bunlay.Core.Tests;
 public sealed class PetEngineTests
 {
     private static CharacterManifest Manifest(double walkWeight = 0.3) => new(
-        1, "fixture", 8, 8,
+        1, "fixture", 8, 8, 8,
         new Dictionary<string, AnimationSpec>
         {
             ["idle"] = new("idle.png", 2, 2, true, ["front"]),

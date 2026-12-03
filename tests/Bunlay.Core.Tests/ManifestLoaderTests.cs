@@ -29,6 +29,7 @@ public sealed class ManifestLoaderTests : IDisposable
               "formatVersion": 1,
               "name": "fixture",
               "frameSize": [8, 8],
+              "displaySize": 100,
               "animations": {
                 "idle": { "sheet": "sprites/idle.png", "frames": 2, "fps": 2,
                           "loop": true, "directions": ["front"] },
@@ -49,6 +50,7 @@ public sealed class ManifestLoaderTests : IDisposable
         Assert.Equal("fixture", manifest.Name);
         Assert.Equal(8, manifest.FrameWidth);
         Assert.Equal(8, manifest.FrameHeight);
+        Assert.Equal(100, manifest.DisplaySize);
         Assert.Equal(2, manifest.Animations.Count);
         AnimationSpec walk = manifest.Animations["walk"];
         Assert.Equal(4, walk.Frames);
@@ -225,10 +227,35 @@ public sealed class ManifestLoaderTests : IDisposable
             """,
             ("sprites/idle.png", 8, 8));
 
-        AnimationSpec idle = ManifestLoader.Load(dir).Animations["idle"];
+        CharacterManifest manifest = ManifestLoader.Load(dir);
+        AnimationSpec idle = manifest.Animations["idle"];
 
         Assert.True(idle.Loop);
         Assert.Equal(["front"], idle.Directions);
+        Assert.Equal(8, manifest.DisplaySize);
+    }
+
+    [Fact]
+    public void Load_DisplaySizeBelowOne_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "displaySize": 0,
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("displaySize must be 1 or greater", error.Message);
     }
 
     [Fact]

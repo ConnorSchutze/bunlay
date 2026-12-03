@@ -80,6 +80,12 @@ public static class ManifestLoader
             frameHeight = size[1];
         }
 
+        int displaySize = dto.DisplaySize ?? frameWidth;
+        if (dto.DisplaySize is < 1)
+        {
+            errors.Add("displaySize must be 1 or greater.");
+        }
+
         Dictionary<string, AnimationSpec> animations = [];
         if (dto.Animations is null || dto.Animations.Count == 0)
         {
@@ -164,7 +170,8 @@ public static class ManifestLoader
         }
 
         return new CharacterManifest(
-            dto.FormatVersion, dto.Name!, frameWidth, frameHeight, animations, behaviors);
+            dto.FormatVersion, dto.Name!, frameWidth, frameHeight,
+            displaySize, animations, behaviors);
     }
 
     private static AnimationSpec? ValidateAnimation(
@@ -261,7 +268,8 @@ public static class ManifestLoader
         string? Name,
         int[]? FrameSize,
         Dictionary<string, AnimationDto>? Animations,
-        Dictionary<string, BehaviorDto>? Behaviors);
+        Dictionary<string, BehaviorDto>? Behaviors,
+        int? DisplaySize = null);
 
     private sealed record AnimationDto(
         string? Sheet,

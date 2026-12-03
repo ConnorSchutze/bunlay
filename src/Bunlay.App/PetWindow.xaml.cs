@@ -11,8 +11,8 @@ namespace Bunlay.App;
 
 public partial class PetWindow : Window
 {
-    // The window size at scale 1, equal to the size in PetWindow.xaml.
-    private const double BaseSize = 256;
+    // The window size at scale 1; the manifest sets it at attach.
+    private double _baseSize = 256;
 
     private IntPtr _handle;
     private AppSettings? _settings;
@@ -57,8 +57,8 @@ public partial class PetWindow : Window
     public void SetScale(double scale)
     {
         double bottom = Top + Height;
-        Width = BaseSize * scale;
-        Height = BaseSize * scale;
+        Width = _baseSize * scale;
+        Height = _baseSize * scale;
         Top = bottom - Height;
         Rect area = SystemParameters.WorkArea;
         _engine?.SetBounds(area.Left, area.Right - Width);
@@ -75,12 +75,12 @@ public partial class PetWindow : Window
     public void AttachCharacter(CharacterManifest manifest)
     {
         PetEngine? previous = _engine;
+        _baseSize = manifest.DisplaySize;
         _sprites = new SpriteSheet(manifest);
         _engine = new PetEngine(manifest, new Random());
         if (previous is not null)
         {
-            Rect area = SystemParameters.WorkArea;
-            _engine.SetBounds(area.Left, area.Right - Width);
+            SetScale(_settings?.Scale ?? 1);
             _engine.SetPosition(Left);
             _engine.Paused = previous.Paused;
             _engine.Activity = previous.Activity;

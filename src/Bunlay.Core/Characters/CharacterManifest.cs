@@ -18,11 +18,13 @@ public sealed record BehaviorSpec(
     double MaxSeconds,
     string? Then = null);
 
-/// <summary>1 character folder, after validation. All paths are absolute.</summary>
+/// <summary>1 character folder, after validation. All paths are absolute.
+/// DisplaySize is the rendered size at scale 1, in pixels.</summary>
 public sealed record CharacterManifest(
     int FormatVersion,
     string Name,
     int FrameWidth,
     int FrameHeight,
+    int DisplaySize,
     IReadOnlyDictionary<string, AnimationSpec> Animations,
     IReadOnlyDictionary<string, BehaviorSpec> Behaviors);
