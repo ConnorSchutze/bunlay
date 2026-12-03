@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using Bunlay.App.Settings;
+using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
 
@@ -9,15 +10,28 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayIcon(PetWindow window, AppSettings settings, Action save)
+    public TrayIcon(PetWindow window, AppSettings settings,
+        IReadOnlyList<CharacterManifest> characters, Action save)
     {
         ContextMenuStrip menu = new();
+
+        ToolStripMenuItem character = BuildChoiceMenu("Character",
+            [.. characters.Select(c => (c.Name, c))],
+            c => string.Equals(c.Name, settings.Character,
+                StringComparison.OrdinalIgnoreCase),
+            c =>
+            {
+                window.AttachCharacter(c);
+                settings.Character = c.Name;
+                save();
+            });
 
         ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
         pause.CheckedChanged += (_, _) => window.SetPaused(pause.Checked);
 
         ToolStripMenuItem activity = BuildChoiceMenu("Activity",
-            [("Calm", 0.5), ("Normal", 1), ("Lively", 2)], settings.Activity,
+            [("Calm", 0.5), ("Normal", 1), ("Lively", 2)],
+            value => value == settings.Activity,
             value =>
             {
                 window.SetActivity(value);
@@ -26,7 +40,8 @@ public sealed class TrayIcon : IDisposable
             });
 
         ToolStripMenuItem size = BuildChoiceMenu("Size",
-            [("Small", 0.75), ("Normal", 1), ("Large", 1.5)], settings.Scale,
+            [("Small", 0.75), ("Normal", 1), ("Large", 1.5)],
+            value => value == settings.Scale,
             value =>
             {
                 window.SetScale(value);
@@ -35,7 +50,8 @@ public sealed class TrayIcon : IDisposable
             });
 
         ToolStripMenuItem opacity = BuildChoiceMenu("Opacity",
-            [("Solid", 1), ("Soft", 0.75), ("Ghost", 0.5)], settings.Opacity,
+            [("Solid", 1), ("Soft", 0.75), ("Ghost", 0.5)],
+            value => value == settings.Opacity,
             value =>
             {
                 window.SetOpacity(value);
@@ -49,6 +65,7 @@ public sealed class TrayIcon : IDisposable
         ToolStripMenuItem quit = new("Quit");
         quit.Click += (_, _) => System.Windows.Application.Current.Shutdown();
 
+        menu.Items.Add(character);
         menu.Items.Add(pause);
         menu.Items.Add(activity);
         menu.Items.Add(size);
@@ -68,16 +85,16 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>Builds a submenu of exclusive choices.</summary>
     /// <returns>The submenu, with the current value checked.</returns>
-    private static ToolStripMenuItem BuildChoiceMenu(
+    private static ToolStripMenuItem BuildChoiceMenu<T>(
         string title,
-        (string Label, double Value)[] levels,
-        double current,
-        Action<double> apply)
+        (string Label, T Value)[] choices,
+        Func<T, bool> isCurrent,
+        Action<T> apply)
     {
         ToolStripMenuItem submenu = new(title);
-        foreach ((string label, double value) in levels)
+        foreach ((string label, T value) in choices)
         {
-            ToolStripMenuItem item = new(label) { Checked = value == current };
+            ToolStripMenuItem item = new(label) { Checked = isCurrent(value) };
             item.Click += (_, _) =>
             {
                 foreach (ToolStripMenuItem other in submenu.DropDownItems)

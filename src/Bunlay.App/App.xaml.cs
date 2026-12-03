@@ -7,9 +7,6 @@ namespace Bunlay.App;
 
 public partial class App : Application
 {
-    // The manifest name of the character to show.
-    private const string StartCharacter = "Miffy";
-
     private TrayIcon? _trayIcon;
 
     /// <summary>Loads the character, then shows the pet and the tray icon.</summary>
@@ -17,16 +14,22 @@ public partial class App : Application
     {
         base.OnStartup(e);
         AppSettings settings = SettingsStore.Load();
-        PetWindow window = new();
         List<string> failures = [];
-        if (!TryLoadCharacter(window, failures))
+        List<CharacterManifest> available = LoadCharacters(failures);
+        CharacterManifest? character = SelectCharacter(available, settings.Character);
+        if (character is null)
         {
+            ShowFatalError(failures);
             Shutdown();
             return;
         }
+        settings.Character = character.Name;
+        PetWindow window = new();
+        window.AttachCharacter(character);
         window.ApplySettings(settings);
         window.Show();
-        _trayIcon = new TrayIcon(window, settings, () => SettingsStore.Save(settings));
+        _trayIcon = new TrayIcon(window, settings, available,
+            () => SettingsStore.Save(settings));
         if (failures.Count > 0)
         {
             _trayIcon.ShowNotification(failures.Count == 1
@@ -35,10 +38,10 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Loads the installed characters and shows the selected
-    /// one.</summary>
-    /// <returns>False when the application cannot continue.</returns>
-    private static bool TryLoadCharacter(PetWindow window, List<string> failures)
+    /// <summary>Loads every installed character.</summary>
+    /// <returns>The valid manifests. A broken character adds 1 entry to
+    /// the failures list.</returns>
+    private static List<CharacterManifest> LoadCharacters(List<string> failures)
     {
         List<CharacterManifest> available = [];
         foreach (string directory in CharacterLocator.FindAll())
@@ -52,23 +55,27 @@ public partial class App : Application
                 failures.Add(FormatFailure(directory, exception.Errors));
             }
         }
+        return available;
+    }
 
-        CharacterManifest? character = available.FirstOrDefault(c =>
-            string.Equals(c.Name, StartCharacter, StringComparison.OrdinalIgnoreCase));
-        if (character is null)
+    /// <summary>Selects the named character, or the first one.</summary>
+    /// <returns>The character to show, or null when none is valid.</returns>
+    private static CharacterManifest? SelectCharacter(
+        List<CharacterManifest> available, string name) =>
+        available.FirstOrDefault(c =>
+            string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
+        ?? available.FirstOrDefault();
+
+    /// <summary>Shows the error that explains the shutdown.</summary>
+    private static void ShowFatalError(List<string> failures)
+    {
+        string message = "No valid character is installed. The application closes.";
+        if (failures.Count > 0)
         {
-            string message = $"The character \"{StartCharacter}\" is not available. "
-                + "The application closes.";
-            if (failures.Count > 0)
-            {
-                message += Environment.NewLine + Environment.NewLine
-                    + string.Join(Environment.NewLine + Environment.NewLine, failures);
-            }
-            MessageBox.Show(message, AppInfo.Name);
-            return false;
+            message += Environment.NewLine + Environment.NewLine
+                + string.Join(Environment.NewLine + Environment.NewLine, failures);
         }
-        window.AttachCharacter(character);
-        return true;
+        MessageBox.Show(message, AppInfo.Name);
     }
 
     /// <summary>Formats 1 broken character for display.</summary>

@@ -74,11 +74,22 @@ public partial class PetWindow : Window
         Opacity = opacity;
     }
 
-    /// <summary>Shows the character and starts its behavior.</summary>
+    /// <summary>Shows the character and starts its behavior. A replaced
+    /// character keeps its place, its pause state, and its activity.</summary>
     public void AttachCharacter(CharacterManifest manifest)
     {
+        PetEngine? previous = _engine;
         _sprites = new SpriteSheet(manifest);
         _engine = new PetEngine(manifest, new Random());
+        if (previous is not null)
+        {
+            Rect area = SystemParameters.WorkArea;
+            _engine.SetBounds(area.Left, area.Right - Width);
+            _engine.SetPosition(Left);
+            _engine.Paused = previous.Paused;
+            _engine.Activity = previous.Activity;
+        }
+        _shown = ("", "", -1);
         ShowCurrentFrame();
     }
 

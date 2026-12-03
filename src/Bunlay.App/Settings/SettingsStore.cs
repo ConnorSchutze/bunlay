@@ -33,6 +33,10 @@ internal static class SettingsStore
         {
             settings.Opacity = 1;
         }
+        if (string.IsNullOrWhiteSpace(settings.Character))
+        {
+            settings.Character = "";
+        }
         return settings;
     }
 }

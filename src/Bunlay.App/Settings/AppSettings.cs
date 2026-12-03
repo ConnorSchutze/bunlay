@@ -11,4 +11,8 @@ public sealed class AppSettings
 
     /// <summary>The window opacity.</summary>
     public double Opacity { get; set; } = 1;
+
+    /// <summary>The manifest name of the character to show. Empty selects
+    /// the first installed character.</summary>
+    public string Character { get; set; } = "";
 }
