@@ -35,7 +35,10 @@ public sealed class ManifestLoaderTests : IDisposable
                 "walk": { "sheet": "sprites/walk.png", "frames": 4, "fps": 8,
                           "directions": ["right", "left"] }
               },
-              "behaviors": { "walk": { "weight": 0.3 } }
+              "behaviors": {
+                "walk": { "weight": 0.3, "speed": 60,
+                          "minSeconds": 2, "maxSeconds": 5 }
+              }
             }
             """,
             ("sprites/idle.png", 16, 8),
@@ -53,7 +56,106 @@ public sealed class ManifestLoaderTests : IDisposable
         Assert.True(walk.Loop);
         Assert.Equal(["right", "left"], walk.Directions);
         Assert.True(Path.IsPathRooted(walk.Sheet));
-        Assert.Equal(0.3, manifest.Behaviors["walk"].Weight);
+        BehaviorSpec behavior = manifest.Behaviors["walk"];
+        Assert.Equal(0.3, behavior.Weight);
+        Assert.Equal(60, behavior.Speed);
+        Assert.Equal(2, behavior.MinSeconds);
+        Assert.Equal(5, behavior.MaxSeconds);
+    }
+
+    [Fact]
+    public void Load_OmittedBehaviorFields_UseDefaults()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "behaviors": { "idle": { "weight": 1 } }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        BehaviorSpec behavior = ManifestLoader.Load(dir).Behaviors["idle"];
+
+        Assert.Equal(0, behavior.Speed);
+        Assert.Equal(ManifestLoader.DefaultMinSeconds, behavior.MinSeconds);
+        Assert.Equal(ManifestLoader.DefaultMaxSeconds, behavior.MaxSeconds);
+    }
+
+    [Fact]
+    public void Load_BehaviorWithoutAnimation_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "behaviors": { "walk": { "weight": 1 } }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("no animation has this name", error.Message);
+    }
+
+    [Fact]
+    public void Load_MovingBehaviorWithoutSideDirection_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "behaviors": { "idle": { "weight": 1, "speed": 60 } }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("a moving behavior needs", error.Message);
+    }
+
+    [Fact]
+    public void Load_MaxSecondsBelowMinSeconds_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "behaviors": {
+                "idle": { "weight": 1, "minSeconds": 5, "maxSeconds": 2 }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("maxSeconds must not be less than minSeconds", error.Message);
     }
 
     [Fact]

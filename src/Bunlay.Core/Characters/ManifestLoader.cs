@@ -11,6 +11,12 @@ public static class ManifestLoader
     /// <summary>The animation every character must have.</summary>
     public const string RequiredAnimation = "idle";
 
+    /// <summary>The shortest behavior duration when the manifest omits it.</summary>
+    public const double DefaultMinSeconds = 1.5;
+
+    /// <summary>The longest behavior duration when the manifest omits it.</summary>
+    public const double DefaultMaxSeconds = 4;
+
     private static readonly string[] AllowedDirections = ["front", "back", "left", "right"];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -99,13 +105,43 @@ public static class ManifestLoader
         Dictionary<string, BehaviorSpec> behaviors = [];
         foreach ((string name, BehaviorDto behavior) in dto.Behaviors ?? [])
         {
+            int errorCountBefore = errors.Count;
+            AnimationDto? animation = null;
+            if (dto.Animations is null || !dto.Animations.TryGetValue(name, out animation))
+            {
+                errors.Add($"Behavior \"{name}\": no animation has this name.");
+            }
             if (double.IsNaN(behavior.Weight) || behavior.Weight < 0)
             {
                 errors.Add($"Behavior \"{name}\": weight must be 0 or greater.");
             }
-            else
+            if (double.IsNaN(behavior.Speed) || behavior.Speed < 0)
             {
-                behaviors[name] = new BehaviorSpec(behavior.Weight);
+                errors.Add($"Behavior \"{name}\": speed must be 0 or greater.");
+            }
+            double minSeconds = behavior.MinSeconds ?? DefaultMinSeconds;
+            double maxSeconds = behavior.MaxSeconds ?? DefaultMaxSeconds;
+            if (double.IsNaN(minSeconds) || minSeconds <= 0)
+            {
+                errors.Add($"Behavior \"{name}\": minSeconds must be greater than 0.");
+            }
+            else if (double.IsNaN(maxSeconds) || maxSeconds < minSeconds)
+            {
+                errors.Add($"Behavior \"{name}\": maxSeconds must not be less than minSeconds.");
+            }
+            if (behavior.Speed > 0 && animation is not null)
+            {
+                string[] directions = animation.Directions ?? ["front"];
+                if (!directions.Contains("left") && !directions.Contains("right"))
+                {
+                    errors.Add($"Behavior \"{name}\": a moving behavior needs a "
+                        + "\"left\" or \"right\" direction in its animation.");
+                }
+            }
+            if (errors.Count == errorCountBefore)
+            {
+                behaviors[name] = new BehaviorSpec(
+                    behavior.Weight, behavior.Speed, minSeconds, maxSeconds);
             }
         }
 
@@ -221,5 +257,9 @@ public static class ManifestLoader
         bool? Loop,
         string[]? Directions);
 
-    private sealed record BehaviorDto(double Weight);
+    private sealed record BehaviorDto(
+        double Weight,
+        double Speed = 0,
+        double? MinSeconds = null,
+        double? MaxSeconds = null);
 }

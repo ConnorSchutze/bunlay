@@ -12,7 +12,10 @@ public sealed class PetEngineTests
             ["idle"] = new("idle.png", 2, 2, true, ["front"]),
             ["walk"] = new("walk.png", 4, 8, true, ["right", "left"]),
         },
-        new Dictionary<string, BehaviorSpec> { ["walk"] = new(walkWeight) });
+        new Dictionary<string, BehaviorSpec>
+        {
+            ["walk"] = new(walkWeight, Speed: 60, MinSeconds: 1.5, MaxSeconds: 4),
+        });
 
     /// <summary>Returns the scripted values in order, then 0.5.</summary>
     private sealed class ScriptedRandom(params double[] values) : Random
@@ -162,6 +165,62 @@ public sealed class PetEngineTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = -1);
+    }
+
+    [Fact]
+    public void StationaryBehavior_PlaysInPlaceThenEndsInIdle()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["loaf"] = new("loaf.png", 2, 2, true, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["loaf"] = new(1, Speed: 0, MinSeconds: 2, MaxSeconds: 2),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks loaf; loaf is a fixed 2 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0));
+        engine.SetBounds(0, 1000);
+
+        engine.Advance(3);
+        Assert.Equal("loaf", engine.AnimationName);
+        Assert.Equal("front", engine.Direction);
+
+        engine.Advance(1);
+        Assert.Equal(0, engine.X, 3);
+
+        engine.Advance(1);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void MovingBehavior_UsesTheManifestSpeed()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["run"] = new("run.png", 4, 12, true, ["right", "left"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["run"] = new(1, Speed: 140, MinSeconds: 1.5, MaxSeconds: 4),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks run; direction right; run 3.75 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0.9, 0.9));
+        engine.SetBounds(0, 1000);
+
+        engine.Advance(3);
+        Assert.Equal("run", engine.AnimationName);
+
+        engine.Advance(1);
+        Assert.Equal(140, engine.X, 3);
     }
 
     [Fact]

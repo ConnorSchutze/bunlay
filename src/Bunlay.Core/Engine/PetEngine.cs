@@ -6,31 +6,27 @@ namespace Bunlay.Core.Engine;
 /// <summary>Decides what the pet does, and where it stands.</summary>
 public sealed class PetEngine
 {
-    private const string WalkAnimation = "walk";
     private const double MinIdleSeconds = 3;
     private const double MaxIdleSeconds = 8;
-    private const double MinWalkSeconds = 1.5;
-    private const double MaxWalkSeconds = 4;
 
     private readonly CharacterManifest _manifest;
     private readonly Random _random;
     private readonly AnimationPlayer _player;
-    private readonly double _walkSpeed;
 
-    private bool _walking;
+    private bool _acting;
     private bool _held;
     private bool _paused;
     private double _activity = 1;
-    private int _walkSign;
+    private double _speed;
+    private int _moveSign;
     private double _remainingSeconds;
     private double _minX;
     private double _maxX = double.MaxValue;
 
-    public PetEngine(CharacterManifest manifest, Random random, double walkSpeed = 60)
+    public PetEngine(CharacterManifest manifest, Random random)
     {
         _manifest = manifest;
         _random = random;
-        _walkSpeed = walkSpeed;
         _player = new AnimationPlayer(
             manifest.Animations[ManifestLoader.RequiredAnimation]);
         StartIdle();
@@ -125,14 +121,14 @@ public sealed class PetEngine
         {
             return;
         }
-        if (_walking)
+        if (_speed > 0)
         {
             Move(seconds);
         }
         _remainingSeconds -= seconds;
         if (_remainingSeconds <= 0)
         {
-            if (_walking)
+            if (_acting)
             {
                 StartIdle();
             }
@@ -157,7 +153,8 @@ public sealed class PetEngine
         _player.Play(idle);
         AnimationName = ManifestLoader.RequiredAnimation;
         Direction = idle.Directions[0];
-        _walking = false;
+        _acting = false;
+        _speed = 0;
     }
 
     /// <summary>Picks the next behavior by weight.</summary>
@@ -175,7 +172,7 @@ public sealed class PetEngine
             roll -= behavior.Weight;
             if (roll < 0)
             {
-                if (name == WalkAnimation && TryStartWalk())
+                if (TryStartBehavior(name, behavior))
                 {
                     return;
                 }
@@ -185,35 +182,44 @@ public sealed class PetEngine
         StartIdle();
     }
 
-    /// <summary>Starts a walk when the walk animation permits it.</summary>
-    /// <returns>True when the walk starts.</returns>
-    private bool TryStartWalk()
+    /// <summary>Starts a behavior when its animation permits it.</summary>
+    /// <returns>True when the behavior starts.</returns>
+    private bool TryStartBehavior(string name, BehaviorSpec behavior)
     {
-        if (!_manifest.Animations.TryGetValue(WalkAnimation, out AnimationSpec? walk))
+        if (!_manifest.Animations.TryGetValue(name, out AnimationSpec? animation))
         {
             return false;
         }
-        bool left = walk.Directions.Contains("left");
-        bool right = walk.Directions.Contains("right");
-        if (!left && !right)
+        if (behavior.Speed > 0)
         {
-            return false;
+            bool left = animation.Directions.Contains("left");
+            bool right = animation.Directions.Contains("right");
+            if (!left && !right)
+            {
+                return false;
+            }
+            _moveSign = left && right
+                ? (_random.NextDouble() < 0.5 ? -1 : 1)
+                : (left ? -1 : 1);
+            Direction = _moveSign < 0 ? "left" : "right";
+            _speed = behavior.Speed;
         }
-        _walkSign = left && right
-            ? (_random.NextDouble() < 0.5 ? -1 : 1)
-            : (left ? -1 : 1);
-        _player.Play(walk);
-        AnimationName = WalkAnimation;
-        Direction = _walkSign < 0 ? "left" : "right";
-        _walking = true;
-        _remainingSeconds = Range(MinWalkSeconds, MaxWalkSeconds);
+        else
+        {
+            Direction = animation.Directions[0];
+            _speed = 0;
+        }
+        _player.Play(animation);
+        AnimationName = name;
+        _acting = true;
+        _remainingSeconds = Range(behavior.MinSeconds, behavior.MaxSeconds);
         return true;
     }
 
     /// <summary>Moves the pet and turns it at a bound.</summary>
     private void Move(double seconds)
     {
-        X += _walkSign * _walkSpeed * seconds;
+        X += _moveSign * _speed * seconds;
         if (X <= _minX)
         {
             X = _minX;
@@ -226,7 +232,7 @@ public sealed class PetEngine
         }
     }
 
-    /// <summary>Changes the walk direction.</summary>
+    /// <summary>Changes the movement direction.</summary>
     private void Turn(int sign)
     {
         string direction = sign < 0 ? "left" : "right";
@@ -235,7 +241,7 @@ public sealed class PetEngine
             StartIdle();
             return;
         }
-        _walkSign = sign;
+        _moveSign = sign;
         Direction = direction;
     }
 

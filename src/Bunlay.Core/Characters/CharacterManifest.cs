@@ -8,9 +8,13 @@ public sealed record AnimationSpec(
     bool Loop,
     IReadOnlyList<string> Directions);
 
-/// <summary>1 behavior entry from a manifest, after validation.</summary>
+/// <summary>1 behavior entry from a manifest, after validation. Speed 0
+/// means the pet stays in place.</summary>
 public sealed record BehaviorSpec(
-    double Weight);
+    double Weight,
+    double Speed,
+    double MinSeconds,
+    double MaxSeconds);
 
 /// <summary>1 character folder, after validation. All paths are absolute.</summary>
 public sealed record CharacterManifest(

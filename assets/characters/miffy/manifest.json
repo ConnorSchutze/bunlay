@@ -28,7 +28,8 @@
   },
   "behaviors": {
     "walk": {
-      "weight": 0.3
+      "weight": 0.3,
+      "speed": 60
     }
   }
 }
