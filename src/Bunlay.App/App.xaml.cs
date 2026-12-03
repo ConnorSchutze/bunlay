@@ -11,6 +11,7 @@ public partial class App : Application
 
     private TrayIcon? _trayIcon;
 
+    /// <summary>Loads the character, then shows the pet and the tray icon.</summary>
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -67,11 +68,13 @@ public partial class App : Application
         return true;
     }
 
-    /// <summary>Formats 1 broken character as a list for display.</summary>
+    /// <summary>Formats 1 broken character for display.</summary>
+    /// <returns>The folder and its errors as a list.</returns>
     private static string FormatFailure(string directory, IReadOnlyList<string> errors) =>
         $"The character at '{directory}' is not valid:" + Environment.NewLine
         + "- " + string.Join(Environment.NewLine + "- ", errors);
 
+    /// <summary>Releases the tray icon.</summary>
     protected override void OnExit(ExitEventArgs e)
     {
         _trayIcon?.Dispose();

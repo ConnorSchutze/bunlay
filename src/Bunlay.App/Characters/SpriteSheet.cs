@@ -40,6 +40,8 @@ internal sealed class SpriteSheet
 
     /// <summary>Selects 1 frame image.</summary>
     /// <returns>The bitmap for the animation, direction, and frame.</returns>
+    /// <exception cref="KeyNotFoundException">The character has no such
+    /// frame.</exception>
     public ImageSource Frame(string animation, string direction, int index) =>
         _frames[(animation, direction, index)];
 }

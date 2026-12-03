@@ -18,6 +18,7 @@ public sealed class PetEngine
     private readonly double _walkSpeed;
 
     private bool _walking;
+    private bool _held;
     private int _walkSign;
     private double _remainingSeconds;
     private double _minX;
@@ -45,6 +46,23 @@ public sealed class PetEngine
     /// <summary>The horizontal position of the pet.</summary>
     public double X { get; private set; }
 
+    /// <summary>True while the pet is held and does not act.</summary>
+    public bool Held => _held;
+
+    /// <summary>Holds the pet: it idles in place until Release.</summary>
+    public void Hold()
+    {
+        EnterIdle();
+        _held = true;
+    }
+
+    /// <summary>Releases the held pet into a fresh idle.</summary>
+    public void Release()
+    {
+        _held = false;
+        StartIdle();
+    }
+
     /// <summary>Sets the walkable range and keeps the pet inside it.</summary>
     public void SetBounds(double minX, double maxX)
     {
@@ -61,6 +79,10 @@ public sealed class PetEngine
     public void Advance(double seconds)
     {
         _player.Advance(seconds);
+        if (_held)
+        {
+            return;
+        }
         if (_walking)
         {
             Move(seconds);
@@ -79,15 +101,21 @@ public sealed class PetEngine
         }
     }
 
-    /// <summary>Starts the idle state.</summary>
+    /// <summary>Starts the idle state with a fresh duration.</summary>
     private void StartIdle()
+    {
+        EnterIdle();
+        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds);
+    }
+
+    /// <summary>Shows the idle animation and stops movement.</summary>
+    private void EnterIdle()
     {
         AnimationSpec idle = _manifest.Animations[ManifestLoader.RequiredAnimation];
         _player.Play(idle);
         AnimationName = ManifestLoader.RequiredAnimation;
         Direction = idle.Directions[0];
         _walking = false;
-        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds);
     }
 
     /// <summary>Picks the next behavior by weight.</summary>

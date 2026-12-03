@@ -37,12 +37,15 @@ public sealed class TrayIcon : IDisposable
         _icon.ShowBalloonTip(5000, AppInfo.Name, text, ToolTipIcon.Warning);
     }
 
+    /// <summary>Removes the icon from the tray.</summary>
     public void Dispose()
     {
         _icon.Visible = false;
         _icon.Dispose();
     }
 
+    /// <summary>Draws the icon in code until a real icon file exists.</summary>
+    /// <returns>A 16 by 16 icon.</returns>
     private static Icon DrawPlaceholderIcon()
     {
         // The icon handle stays alive for the process lifetime; Windows

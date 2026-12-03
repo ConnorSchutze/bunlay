@@ -76,7 +76,10 @@ public partial class PetWindow : Window
     {
         _engine!.Advance(_clock.Elapsed.TotalSeconds);
         _clock.Restart();
-        Left = _engine.X;
+        if (!_engine.Held)
+        {
+            Left = _engine.X;
+        }
         ShowCurrentFrame();
     }
 
@@ -93,10 +96,16 @@ public partial class PetWindow : Window
         _shown = frame;
     }
 
-    /// <summary>Moves the window with the mouse, then tells the engine.</summary>
+    /// <summary>Holds the pet, moves it with the mouse, then releases it.</summary>
     private void OnDragStart(object sender, MouseButtonEventArgs e)
     {
+        _engine?.Hold();
         DragMove();
-        _engine?.SetPosition(Left);
+        if (_engine is null)
+        {
+            return;
+        }
+        _engine.SetPosition(Left);
+        _engine.Release();
     }
 }
