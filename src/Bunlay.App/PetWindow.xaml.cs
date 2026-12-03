@@ -5,22 +5,20 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Bunlay.App.Characters;
 using Bunlay.App.Interop;
-using Bunlay.Core.Animation;
 using Bunlay.Core.Characters;
+using Bunlay.Core.Engine;
 
 namespace Bunlay.App;
 
 public partial class PetWindow : Window
 {
-    // How often the animation looks for a due frame.
+    // How often the pet looks for a due update.
     private const double PollsPerSecond = 30;
 
     private IntPtr _handle;
     private SpriteSheet? _sprites;
-    private AnimationPlayer? _player;
-    private string _animationName = ManifestLoader.RequiredAnimation;
-    private string _direction = "front";
-    private int _lastFrame = -1;
+    private PetEngine? _engine;
+    private (string Animation, string Direction, int Frame) _shown = ("", "", -1);
     private readonly Stopwatch _clock = new();
     private DispatcherTimer? _timer;
 
@@ -30,16 +28,40 @@ public partial class PetWindow : Window
         Loaded += OnLoaded;
     }
 
-    /// <summary>Shows the character and starts its idle animation.</summary>
+    /// <summary>Turns click-through on or off for this window.</summary>
+    public void SetClickThrough(bool enabled)
+    {
+        WindowServices.SetClickThrough(_handle, enabled);
+    }
+
+    /// <summary>Shows the character and starts its behavior.</summary>
     public void AttachCharacter(CharacterManifest manifest)
     {
         _sprites = new SpriteSheet(manifest);
-        AnimationSpec idle = manifest.Animations[ManifestLoader.RequiredAnimation];
-        _player = new AnimationPlayer(idle);
-        _animationName = ManifestLoader.RequiredAnimation;
-        _direction = idle.Directions[0];
-        ShowFrame(0);
+        _engine = new PetEngine(manifest, new Random());
+        ShowCurrentFrame();
+    }
 
+    /// <summary>Applies the Win32 window styles.</summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _handle = new WindowInteropHelper(this).Handle;
+        WindowServices.HideFromAltTab(_handle);
+    }
+
+    /// <summary>Positions the window, then starts the update timer.</summary>
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        Rect area = SystemParameters.WorkArea;
+        Left = area.Right - Width - 32;
+        Top = area.Bottom - Height;
+        if (_engine is null)
+        {
+            return;
+        }
+        _engine.SetBounds(area.Left, area.Right - Width);
+        _engine.SetPosition(Left);
         _clock.Restart();
         _timer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -49,46 +71,32 @@ public partial class PetWindow : Window
         _timer.Start();
     }
 
+    /// <summary>Advances the behavior and applies its outputs.</summary>
     private void OnTick(object? sender, EventArgs e)
     {
-        _player!.Advance(_clock.Elapsed.TotalSeconds);
+        _engine!.Advance(_clock.Elapsed.TotalSeconds);
         _clock.Restart();
-        int frame = _player.FrameIndex;
-        if (frame != _lastFrame)
+        Left = _engine.X;
+        ShowCurrentFrame();
+    }
+
+    /// <summary>Updates the image when the frame changed.</summary>
+    private void ShowCurrentFrame()
+    {
+        (string Animation, string Direction, int Frame) frame =
+            (_engine!.AnimationName, _engine.Direction, _engine.FrameIndex);
+        if (frame == _shown)
         {
-            ShowFrame(frame);
+            return;
         }
+        SpriteImage.Source = _sprites!.Frame(frame.Animation, frame.Direction, frame.Frame);
+        _shown = frame;
     }
 
-    private void ShowFrame(int frame)
-    {
-        SpriteImage.Source = _sprites!.Frame(_animationName, _direction, frame);
-        _lastFrame = frame;
-    }
-
-    /// <summary>Turns click-through on or off for this window.</summary>
-    public void SetClickThrough(bool enabled)
-    {
-        WindowServices.SetClickThrough(_handle, enabled);
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        _handle = new WindowInteropHelper(this).Handle;
-        WindowServices.HideFromAltTab(_handle);
-    }
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
-    {
-        // Start above the taskbar, near the right screen edge.
-        Rect area = SystemParameters.WorkArea;
-        Left = area.Right - Width - 32;
-        Top = area.Bottom - Height;
-    }
-
+    /// <summary>Moves the window with the mouse, then tells the engine.</summary>
     private void OnDragStart(object sender, MouseButtonEventArgs e)
     {
         DragMove();
+        _engine?.SetPosition(Left);
     }
 }

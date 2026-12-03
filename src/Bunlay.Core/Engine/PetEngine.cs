@@ -79,6 +79,7 @@ public sealed class PetEngine
         }
     }
 
+    /// <summary>Starts the idle state.</summary>
     private void StartIdle()
     {
         AnimationSpec idle = _manifest.Animations[ManifestLoader.RequiredAnimation];
@@ -89,6 +90,7 @@ public sealed class PetEngine
         _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds);
     }
 
+    /// <summary>Picks the next behavior by weight.</summary>
     private void ChooseBehavior()
     {
         double total = _manifest.Behaviors.Values.Sum(behavior => behavior.Weight);
@@ -113,6 +115,8 @@ public sealed class PetEngine
         StartIdle();
     }
 
+    /// <summary>Starts a walk when the walk animation permits it.</summary>
+    /// <returns>True when the walk starts.</returns>
     private bool TryStartWalk()
     {
         if (!_manifest.Animations.TryGetValue(WalkAnimation, out AnimationSpec? walk))
@@ -136,6 +140,7 @@ public sealed class PetEngine
         return true;
     }
 
+    /// <summary>Moves the pet and turns it at a bound.</summary>
     private void Move(double seconds)
     {
         X += _walkSign * _walkSpeed * seconds;
@@ -151,6 +156,7 @@ public sealed class PetEngine
         }
     }
 
+    /// <summary>Changes the walk direction.</summary>
     private void Turn(int sign)
     {
         string direction = sign < 0 ? "left" : "right";
@@ -163,6 +169,8 @@ public sealed class PetEngine
         Direction = direction;
     }
 
+    /// <summary>Picks a random duration.</summary>
+    /// <returns>A value between min and max.</returns>
     private double Range(double min, double max) =>
         min + _random.NextDouble() * (max - min);
 }
