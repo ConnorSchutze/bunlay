@@ -19,6 +19,8 @@ public sealed class PetEngine
 
     private bool _walking;
     private bool _held;
+    private bool _paused;
+    private double _activity = 1;
     private int _walkSign;
     private double _remainingSeconds;
     private double _minX;
@@ -48,6 +50,46 @@ public sealed class PetEngine
 
     /// <summary>True while the pet is held and does not act.</summary>
     public bool Held => _held;
+
+    /// <summary>True while the user paused the pet. A paused pet idles
+    /// in place.</summary>
+    public bool Paused
+    {
+        get => _paused;
+        set
+        {
+            if (_paused == value)
+            {
+                return;
+            }
+            _paused = value;
+            if (value)
+            {
+                EnterIdle();
+            }
+            else
+            {
+                StartIdle();
+            }
+        }
+    }
+
+    /// <summary>How lively the pet is. 1 is normal; a higher value
+    /// shortens the rests between actions.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not
+    /// above 0.</exception>
+    public double Activity
+    {
+        get => _activity;
+        set
+        {
+            if (double.IsNaN(value) || value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+            _activity = value;
+        }
+    }
 
     /// <summary>Holds the pet: it idles in place until Release.</summary>
     public void Hold()
@@ -79,7 +121,7 @@ public sealed class PetEngine
     public void Advance(double seconds)
     {
         _player.Advance(seconds);
-        if (_held)
+        if (_held || _paused)
         {
             return;
         }
@@ -105,7 +147,7 @@ public sealed class PetEngine
     private void StartIdle()
     {
         EnterIdle();
-        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds);
+        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds) / _activity;
     }
 
     /// <summary>Shows the idle animation and stops movement.</summary>

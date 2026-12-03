@@ -121,6 +121,50 @@ public sealed class PetEngineTests
     }
 
     [Fact]
+    public void Pause_StopsActionUntilResumed()
+    {
+        // Scripted: idle 3 s, roll picks walk, direction right, walk 3.75 s.
+        PetEngine engine = new(Manifest(), new ScriptedRandom(0, 0, 0.9, 0.9));
+        engine.SetBounds(0, 1000);
+        engine.Advance(3);
+        engine.Paused = true;
+
+        engine.Advance(100);
+
+        Assert.Equal("idle", engine.AnimationName);
+        Assert.Equal(0, engine.X, 3);
+
+        // The unscripted values are 0.5: idle 5.5 s, then the walk roll wins.
+        engine.Paused = false;
+        engine.Advance(5.5);
+        Assert.Equal("walk", engine.AnimationName);
+    }
+
+    [Fact]
+    public void Activity_ShortensIdle()
+    {
+        // Scripted: idle 3 s at construction, idle 3 s at release.
+        PetEngine engine = new(Manifest(), new ScriptedRandom(0, 0));
+        engine.SetBounds(0, 1000);
+        engine.Activity = 2;
+        engine.Release();
+
+        // The scaled idle is 1.5 s; the unscripted roll picks walk.
+        engine.Advance(1.5);
+
+        Assert.Equal("walk", engine.AnimationName);
+    }
+
+    [Fact]
+    public void Activity_RejectsZeroAndBelow()
+    {
+        PetEngine engine = new(Manifest(), new ScriptedRandom(0));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = -1);
+    }
+
+    [Fact]
     public void NoBehaviors_StaysIdle()
     {
         CharacterManifest manifest = Manifest() with

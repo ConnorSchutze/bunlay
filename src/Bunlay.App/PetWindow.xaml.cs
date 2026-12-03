@@ -34,6 +34,24 @@ public partial class PetWindow : Window
         WindowServices.SetClickThrough(_handle, enabled);
     }
 
+    /// <summary>Pauses or resumes the pet.</summary>
+    public void SetPaused(bool paused)
+    {
+        if (_engine is not null)
+        {
+            _engine.Paused = paused;
+        }
+    }
+
+    /// <summary>Sets how lively the pet is.</summary>
+    public void SetActivity(double activity)
+    {
+        if (_engine is not null)
+        {
+            _engine.Activity = activity;
+        }
+    }
+
     /// <summary>Shows the character and starts its behavior.</summary>
     public void AttachCharacter(CharacterManifest manifest)
     {
