@@ -21,22 +21,10 @@ internal static class SettingsStore
     /// <returns>The safe settings.</returns>
     private static AppSettings Sanitize(AppSettings settings)
     {
-        if (double.IsNaN(settings.Activity) || settings.Activity <= 0)
-        {
-            settings.Activity = 1;
-        }
-        if (double.IsNaN(settings.Scale) || settings.Scale < 0.25 || settings.Scale > 3)
-        {
-            settings.Scale = 1;
-        }
-        if (double.IsNaN(settings.Opacity) || settings.Opacity < 0.2 || settings.Opacity > 1)
-        {
-            settings.Opacity = 1;
-        }
-        if (string.IsNullOrWhiteSpace(settings.Character))
-        {
-            settings.Character = "";
-        }
+        settings.Activity = SettingDefinitions.Activity.Sanitize(settings.Activity);
+        settings.Scale = SettingDefinitions.Scale.Sanitize(settings.Scale);
+        settings.Opacity = SettingDefinitions.Opacity.Sanitize(settings.Opacity);
+        settings.ActiveCharacters?.RemoveAll(string.IsNullOrWhiteSpace);
         return settings;
     }
 }

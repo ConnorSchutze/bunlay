@@ -8,27 +8,37 @@ namespace Bunlay.App;
 public partial class App : Application
 {
     private TrayIcon? _trayIcon;
+    private PetHost? _host;
 
-    /// <summary>Loads the character, then shows the pet and the tray icon.</summary>
+    /// <summary>Loads the characters, then shows the pets and the tray
+    /// icon.</summary>
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         AppSettings settings = SettingsStore.Load();
         List<string> failures = [];
         List<CharacterManifest> available = LoadCharacters(failures);
-        CharacterManifest? character = SelectCharacter(available, settings.Character);
-        if (character is null)
+        if (available.Count == 0)
         {
             ShowFatalError(failures);
             Shutdown();
             return;
         }
-        settings.Character = character.Name;
-        PetWindow window = new();
-        window.AttachCharacter(character);
-        window.ApplySettings(settings);
-        window.Show();
-        _trayIcon = new TrayIcon(window, settings, available,
+        if (settings.ActiveCharacters is null)
+        {
+            settings.ActiveCharacters = [.. available.Select(c => c.Name)];
+            SettingsStore.Save(settings);
+        }
+        _host = new PetHost(settings);
+        foreach (CharacterManifest manifest in available)
+        {
+            if (settings.ActiveCharacters.Contains(
+                manifest.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                _host.Activate(manifest);
+            }
+        }
+        _trayIcon = new TrayIcon(_host, settings, available,
             () => SettingsStore.Save(settings));
         if (failures.Count > 0)
         {
@@ -57,14 +67,6 @@ public partial class App : Application
         }
         return available;
     }
-
-    /// <summary>Selects the named character, or the first one.</summary>
-    /// <returns>The character to show, or null when none is valid.</returns>
-    private static CharacterManifest? SelectCharacter(
-        List<CharacterManifest> available, string name) =>
-        available.FirstOrDefault(c =>
-            string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))
-        ?? available.FirstOrDefault();
 
     /// <summary>Shows the error that explains the shutdown.</summary>
     private static void ShowFatalError(List<string> failures)

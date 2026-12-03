@@ -10,31 +10,23 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayIcon(PetWindow window, AppSettings settings,
+    public TrayIcon(PetHost host, AppSettings settings,
         IReadOnlyList<CharacterManifest> characters, Action save)
     {
         ContextMenuStrip menu = new();
 
-        ToolStripMenuItem character = BuildChoiceMenu("Character",
-            [.. characters.Select(c => (c.Name, c))],
-            c => string.Equals(c.Name, settings.Character,
-                StringComparison.OrdinalIgnoreCase),
-            c =>
-            {
-                window.AttachCharacter(c);
-                settings.Character = c.Name;
-                save();
-            });
+        ToolStripMenuItem character =
+            BuildCharacterMenu(host, settings, characters, save);
 
         ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
-        pause.CheckedChanged += (_, _) => window.SetPaused(pause.Checked);
+        pause.CheckedChanged += (_, _) => host.SetPaused(pause.Checked);
 
         ToolStripMenuItem activity = BuildChoiceMenu("Activity",
             [("Calm", 0.5), ("Normal", 1), ("Lively", 2)],
             value => value == settings.Activity,
             value =>
             {
-                window.SetActivity(value);
+                host.SetActivity(value);
                 settings.Activity = value;
                 save();
             });
@@ -44,7 +36,7 @@ public sealed class TrayIcon : IDisposable
             value => value == settings.Scale,
             value =>
             {
-                window.SetScale(value);
+                host.SetScale(value);
                 settings.Scale = value;
                 save();
             });
@@ -54,13 +46,13 @@ public sealed class TrayIcon : IDisposable
             value => value == settings.Opacity,
             value =>
             {
-                window.SetOpacity(value);
+                host.SetOpacity(value);
                 settings.Opacity = value;
                 save();
             });
 
         ToolStripMenuItem clickThrough = new("Click-through") { CheckOnClick = true };
-        clickThrough.CheckedChanged += (_, _) => window.SetClickThrough(clickThrough.Checked);
+        clickThrough.CheckedChanged += (_, _) => host.SetClickThrough(clickThrough.Checked);
 
         ToolStripMenuItem quit = new("Quit");
         quit.Click += (_, _) => System.Windows.Application.Current.Shutdown();
@@ -81,6 +73,47 @@ public sealed class TrayIcon : IDisposable
             ContextMenuStrip = menu,
             Visible = true,
         };
+    }
+
+    /// <summary>Builds the submenu of independent character checks.</summary>
+    /// <returns>The submenu, with the active characters checked.</returns>
+    private static ToolStripMenuItem BuildCharacterMenu(
+        PetHost host,
+        AppSettings settings,
+        IReadOnlyList<CharacterManifest> characters,
+        Action save)
+    {
+        ToolStripMenuItem submenu = new("Characters");
+        foreach (CharacterManifest manifest in characters)
+        {
+            ToolStripMenuItem item = new(manifest.Name)
+            {
+                CheckOnClick = true,
+                Checked = host.IsActive(manifest.Name),
+            };
+            item.CheckedChanged += (_, _) =>
+            {
+                if (item.Checked)
+                {
+                    host.Activate(manifest);
+                }
+                else
+                {
+                    host.Deactivate(manifest.Name);
+                }
+                settings.ActiveCharacters ??= [];
+                settings.ActiveCharacters.RemoveAll(name =>
+                    string.Equals(name, manifest.Name,
+                        StringComparison.OrdinalIgnoreCase));
+                if (item.Checked)
+                {
+                    settings.ActiveCharacters.Add(manifest.Name);
+                }
+                save();
+            };
+            submenu.DropDownItems.Add(item);
+        }
+        return submenu;
     }
 
     /// <summary>Builds a submenu of exclusive choices.</summary>

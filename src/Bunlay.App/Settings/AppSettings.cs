@@ -12,7 +12,7 @@ public sealed class AppSettings
     /// <summary>The window opacity.</summary>
     public double Opacity { get; set; } = 1;
 
-    /// <summary>The manifest name of the character to show. Empty selects
-    /// the first installed character.</summary>
-    public string Character { get; set; } = "";
+    /// <summary>The manifest names of the active characters. A missing
+    /// list means the first run: every installed character activates.</summary>
+    public List<string>? ActiveCharacters { get; set; }
 }
