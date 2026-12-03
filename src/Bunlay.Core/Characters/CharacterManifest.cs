@@ -9,12 +9,14 @@ public sealed record AnimationSpec(
     IReadOnlyList<string> Directions);
 
 /// <summary>1 behavior entry from a manifest, after validation. Speed 0
-/// means the pet stays in place.</summary>
+/// means the pet stays in place. Then names the animation that follows
+/// the first, non-looping one.</summary>
 public sealed record BehaviorSpec(
     double Weight,
     double Speed,
     double MinSeconds,
-    double MaxSeconds);
+    double MaxSeconds,
+    string? Then = null);
 
 /// <summary>1 character folder, after validation. All paths are absolute.</summary>
 public sealed record CharacterManifest(

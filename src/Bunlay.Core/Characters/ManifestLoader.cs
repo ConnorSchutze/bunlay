@@ -138,10 +138,23 @@ public static class ManifestLoader
                         + "\"left\" or \"right\" direction in its animation.");
                 }
             }
+            if (behavior.Then is not null)
+            {
+                if (dto.Animations is null || !dto.Animations.ContainsKey(behavior.Then))
+                {
+                    errors.Add($"Behavior \"{name}\": then names the unknown "
+                        + $"animation \"{behavior.Then}\".");
+                }
+                if (animation is not null && (animation.Loop ?? true))
+                {
+                    errors.Add($"Behavior \"{name}\": then requires a non-looping "
+                        + "animation, so the switch has a defined moment.");
+                }
+            }
             if (errors.Count == errorCountBefore)
             {
                 behaviors[name] = new BehaviorSpec(
-                    behavior.Weight, behavior.Speed, minSeconds, maxSeconds);
+                    behavior.Weight, behavior.Speed, minSeconds, maxSeconds, behavior.Then);
             }
         }
 
@@ -261,5 +274,6 @@ public static class ManifestLoader
         double Weight,
         double Speed = 0,
         double? MinSeconds = null,
-        double? MaxSeconds = null);
+        double? MaxSeconds = null,
+        string? Then = null);
 }

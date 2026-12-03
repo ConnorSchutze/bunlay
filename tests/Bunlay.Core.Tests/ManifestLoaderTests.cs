@@ -134,6 +134,57 @@ public sealed class ManifestLoaderTests : IDisposable
     }
 
     [Fact]
+    public void Load_ThenWithUnknownAnimation_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "spread": { "sheet": "sprites/spread.png", "frames": 2, "fps": 2,
+                            "loop": false }
+              },
+              "behaviors": { "spread": { "weight": 1, "then": "lay" } }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/spread.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("then names the unknown animation \"lay\"", error.Message);
+    }
+
+    [Fact]
+    public void Load_ThenOnLoopingAnimation_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "spread": { "sheet": "sprites/spread.png", "frames": 2, "fps": 2 }
+              },
+              "behaviors": { "spread": { "weight": 1, "then": "idle" } }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/spread.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("then requires a non-looping animation", error.Message);
+    }
+
+    [Fact]
     public void Load_MaxSecondsBelowMinSeconds_Throws()
     {
         string dir = CreateCharacter(

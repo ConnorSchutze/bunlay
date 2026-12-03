@@ -19,6 +19,7 @@ public sealed class PetEngine
     private double _activity = 1;
     private double _speed;
     private int _moveSign;
+    private string? _then;
     private double _remainingSeconds;
     private double _minX;
     private double _maxX = double.MaxValue;
@@ -121,6 +122,10 @@ public sealed class PetEngine
         {
             return;
         }
+        if (_then is not null && _player.Finished)
+        {
+            PlayThen();
+        }
         if (_speed > 0)
         {
             Move(seconds);
@@ -146,15 +151,19 @@ public sealed class PetEngine
         _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds) / _activity;
     }
 
-    /// <summary>Shows the idle animation and stops movement.</summary>
+    /// <summary>Shows the idle animation and stops movement. The facing
+    /// stays when the idle animation has a row for it.</summary>
     private void EnterIdle()
     {
         AnimationSpec idle = _manifest.Animations[ManifestLoader.RequiredAnimation];
         _player.Play(idle);
         AnimationName = ManifestLoader.RequiredAnimation;
-        Direction = idle.Directions[0];
+        Direction = idle.Directions.Contains(Direction)
+            ? Direction
+            : idle.Directions[0];
         _acting = false;
         _speed = 0;
+        _then = null;
     }
 
     /// <summary>Picks the next behavior by weight.</summary>
@@ -206,14 +215,31 @@ public sealed class PetEngine
         }
         else
         {
-            Direction = animation.Directions[0];
+            Direction = animation.Directions.Count == 1
+                ? animation.Directions[0]
+                : animation.Directions[
+                    (int)(_random.NextDouble() * animation.Directions.Count)];
             _speed = 0;
         }
         _player.Play(animation);
         AnimationName = name;
         _acting = true;
+        _then = behavior.Then;
         _remainingSeconds = Range(behavior.MinSeconds, behavior.MaxSeconds);
         return true;
+    }
+
+    /// <summary>Switches to the follow animation. The facing stays when
+    /// the animation has a row for it.</summary>
+    private void PlayThen()
+    {
+        AnimationSpec animation = _manifest.Animations[_then!];
+        _player.Play(animation);
+        AnimationName = _then!;
+        Direction = animation.Directions.Contains(Direction)
+            ? Direction
+            : animation.Directions[0];
+        _then = null;
     }
 
     /// <summary>Moves the pet and turns it at a bound.</summary>

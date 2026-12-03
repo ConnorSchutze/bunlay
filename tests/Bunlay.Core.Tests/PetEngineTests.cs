@@ -224,6 +224,85 @@ public sealed class PetEngineTests
     }
 
     [Fact]
+    public void BehaviorWithThen_SwitchesWhenTheFirstAnimationEnds()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["spread"] = new("spread.png", 2, 2, false, ["front"]),
+                ["lay"] = new("lay.png", 2, 2, true, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["spread"] = new(1, Speed: 0, MinSeconds: 5, MaxSeconds: 5, Then: "lay"),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks spread; spread is a fixed 5 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0));
+
+        engine.Advance(3);
+        Assert.Equal("spread", engine.AnimationName);
+
+        // The 2-frame, 2 fps spread animation ends after 1 s.
+        engine.Advance(1);
+        Assert.Equal("lay", engine.AnimationName);
+
+        engine.Advance(4);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void IdleAfterWalk_KeepsTheFacing()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front", "right", "left"]),
+                ["walk"] = new("walk.png", 4, 8, true, ["right", "left"]),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks walk; direction left; walk 1.5 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0, 0));
+        engine.SetBounds(0, 1000);
+        engine.SetPosition(500);
+
+        engine.Advance(3);
+        Assert.Equal("left", engine.Direction);
+
+        engine.Advance(1.5);
+
+        Assert.Equal("idle", engine.AnimationName);
+        Assert.Equal("left", engine.Direction);
+    }
+
+    [Fact]
+    public void StationaryBehavior_PicksARandomRow()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["loaf"] = new("loaf.png", 2, 2, true, ["front", "left"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["loaf"] = new(1, Speed: 0, MinSeconds: 2, MaxSeconds: 2),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks loaf; the row roll picks index 1.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0.9));
+
+        engine.Advance(3);
+
+        Assert.Equal("loaf", engine.AnimationName);
+        Assert.Equal("left", engine.Direction);
+    }
+
+    [Fact]
     public void NoBehaviors_StaysIdle()
     {
         CharacterManifest manifest = Manifest() with
