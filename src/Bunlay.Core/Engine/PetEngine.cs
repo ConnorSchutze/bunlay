@@ -1,0 +1,168 @@
+using Bunlay.Core.Animation;
+using Bunlay.Core.Characters;
+
+namespace Bunlay.Core.Engine;
+
+/// <summary>Decides what the pet does, and where it stands.</summary>
+public sealed class PetEngine
+{
+    private const string WalkAnimation = "walk";
+    private const double MinIdleSeconds = 3;
+    private const double MaxIdleSeconds = 8;
+    private const double MinWalkSeconds = 1.5;
+    private const double MaxWalkSeconds = 4;
+
+    private readonly CharacterManifest _manifest;
+    private readonly Random _random;
+    private readonly AnimationPlayer _player;
+    private readonly double _walkSpeed;
+
+    private bool _walking;
+    private int _walkSign;
+    private double _remainingSeconds;
+    private double _minX;
+    private double _maxX = double.MaxValue;
+
+    public PetEngine(CharacterManifest manifest, Random random, double walkSpeed = 60)
+    {
+        _manifest = manifest;
+        _random = random;
+        _walkSpeed = walkSpeed;
+        _player = new AnimationPlayer(
+            manifest.Animations[ManifestLoader.RequiredAnimation]);
+        StartIdle();
+    }
+
+    /// <summary>The animation to show now.</summary>
+    public string AnimationName { get; private set; } = ManifestLoader.RequiredAnimation;
+
+    /// <summary>The direction row to show now.</summary>
+    public string Direction { get; private set; } = "front";
+
+    /// <summary>The frame to show now.</summary>
+    public int FrameIndex => _player.FrameIndex;
+
+    /// <summary>The horizontal position of the pet.</summary>
+    public double X { get; private set; }
+
+    /// <summary>Sets the walkable range and keeps the pet inside it.</summary>
+    public void SetBounds(double minX, double maxX)
+    {
+        _minX = minX;
+        _maxX = maxX;
+        X = Math.Clamp(X, minX, maxX);
+    }
+
+    /// <summary>Places the pet inside the walkable range.</summary>
+    public void SetPosition(double x) => X = Math.Clamp(x, _minX, _maxX);
+
+    /// <summary>Moves the behavior and the animation forward by the given
+    /// time.</summary>
+    public void Advance(double seconds)
+    {
+        _player.Advance(seconds);
+        if (_walking)
+        {
+            Move(seconds);
+        }
+        _remainingSeconds -= seconds;
+        if (_remainingSeconds <= 0)
+        {
+            if (_walking)
+            {
+                StartIdle();
+            }
+            else
+            {
+                ChooseBehavior();
+            }
+        }
+    }
+
+    private void StartIdle()
+    {
+        AnimationSpec idle = _manifest.Animations[ManifestLoader.RequiredAnimation];
+        _player.Play(idle);
+        AnimationName = ManifestLoader.RequiredAnimation;
+        Direction = idle.Directions[0];
+        _walking = false;
+        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds);
+    }
+
+    private void ChooseBehavior()
+    {
+        double total = _manifest.Behaviors.Values.Sum(behavior => behavior.Weight);
+        if (total <= 0)
+        {
+            StartIdle();
+            return;
+        }
+        double roll = _random.NextDouble() * total;
+        foreach ((string name, BehaviorSpec behavior) in _manifest.Behaviors)
+        {
+            roll -= behavior.Weight;
+            if (roll < 0)
+            {
+                if (name == WalkAnimation && TryStartWalk())
+                {
+                    return;
+                }
+                break;
+            }
+        }
+        StartIdle();
+    }
+
+    private bool TryStartWalk()
+    {
+        if (!_manifest.Animations.TryGetValue(WalkAnimation, out AnimationSpec? walk))
+        {
+            return false;
+        }
+        bool left = walk.Directions.Contains("left");
+        bool right = walk.Directions.Contains("right");
+        if (!left && !right)
+        {
+            return false;
+        }
+        _walkSign = left && right
+            ? (_random.NextDouble() < 0.5 ? -1 : 1)
+            : (left ? -1 : 1);
+        _player.Play(walk);
+        AnimationName = WalkAnimation;
+        Direction = _walkSign < 0 ? "left" : "right";
+        _walking = true;
+        _remainingSeconds = Range(MinWalkSeconds, MaxWalkSeconds);
+        return true;
+    }
+
+    private void Move(double seconds)
+    {
+        X += _walkSign * _walkSpeed * seconds;
+        if (X <= _minX)
+        {
+            X = _minX;
+            Turn(1);
+        }
+        else if (X >= _maxX)
+        {
+            X = _maxX;
+            Turn(-1);
+        }
+    }
+
+    private void Turn(int sign)
+    {
+        string direction = sign < 0 ? "left" : "right";
+        if (!_player.Animation.Directions.Contains(direction))
+        {
+            StartIdle();
+            return;
+        }
+        _walkSign = sign;
+        Direction = direction;
+    }
+
+    private double Range(double min, double max) =>
+        min + _random.NextDouble() * (max - min);
+}
