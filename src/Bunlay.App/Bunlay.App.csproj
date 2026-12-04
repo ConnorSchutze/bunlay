@@ -12,8 +12,6 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\bunlay.ico</ApplicationIcon>
-    <!-- The updater compares this version against the release tags. -->
-    <Version>0.1.0</Version>
   </PropertyGroup>
 
   <!-- Copy the icon next to the exe for the tray. -->
