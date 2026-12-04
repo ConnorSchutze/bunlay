@@ -1,0 +1,48 @@
+# These checks gate every pull request into main.
+# The ruleset "protect-main" lists both job names as required status checks.
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  commit-style:
+    name: Commit style
+    runs-on: ubuntu-latest
+    steps:
+      # The title becomes the squash commit on main, so the title carries the style.
+      # The title and body pass through environment variables, never through
+      # direct interpolation into the script, so a crafted title cannot inject code.
+      - name: Check the pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|test|refactor|perf|build|ci|chore)\([a-z0-9-]+\): .+$'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "The title fits the style: $TITLE"
+          else
+            echo "::error::The title must fit 'type(scope): message'."
+            exit 1
+          fi
+
+  linked-issue:
+    name: Linked issue
+    runs-on: ubuntu-latest
+    steps:
+      # A closing keyword in the description also closes the issue at merge time.
+      - name: Check for a closing keyword
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pattern='(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+'
+          shopt -s nocasematch
+          if [[ "$BODY" =~ $pattern ]]; then
+            echo "The description links an issue."
+          else
+            echo "::error::The description must link an issue with a closing keyword."
+            exit 1
+          fi
