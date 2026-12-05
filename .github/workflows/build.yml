@@ -35,5 +35,6 @@ jobs:
       - name: Test
         run: dotnet test Bunlay.slnx -c Release --no-build
 
+      # The profile targets win-x64; the shared restore does not, so publish restores itself.
       - name: Publish smoke test
-        run: dotnet publish src/Bunlay.App/Bunlay.App.csproj -p:PublishProfile=win-x64 --no-restore
+        run: dotnet publish src/Bunlay.App/Bunlay.App.csproj -p:PublishProfile=win-x64
