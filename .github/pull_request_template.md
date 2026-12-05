@@ -4,12 +4,12 @@
 
 ## Notes
 
-<!-- Decisions, trade-offs, or test evidence the review needs. Optional. -->
+<!-- Decisions, trade-offs, or test evidence. Optional. -->
 
 ## Issue
 
-<!-- Required, the check refuses the pull request without it.
+<!-- The check requires 1 issue link.
      "Closes #N" closes the issue at merge.
-     "Part of #N" keeps it open, so several pull requests can serve 1 issue. -->
+     "Part of #N" keeps the issue open. -->
 
 Closes #

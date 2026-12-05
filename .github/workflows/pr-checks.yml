@@ -1,5 +1,4 @@
-# These checks gate every pull request into main.
-# The ruleset "protect-main" lists both job names as required status checks.
+# The hygiene gates on each pull request. The ruleset requires both jobs.
 name: PR checks
 
 on:
@@ -14,9 +13,8 @@ jobs:
     name: Commit style
     runs-on: ubuntu-latest
     steps:
-      # The title becomes the squash commit on main, so the title carries the style.
-      # The title and body pass through environment variables, never through
-      # direct interpolation into the script, so a crafted title cannot inject code.
+      # The title becomes the squash commit on main.
+      # The environment variable prevents script injection from the title.
       - name: Check the pull request title
         env:
           TITLE: ${{ github.event.pull_request.title }}
@@ -33,9 +31,8 @@ jobs:
     name: Linked issue
     runs-on: ubuntu-latest
     steps:
-      # A closing keyword closes the issue at merge; "part of" and
-      # "references" link without closing, so 1 issue can span several
-      # pull requests.
+      # A closing keyword closes the issue at merge.
+      # "Part of" links the issue and keeps it open.
       - name: Check for an issue link
         env:
           BODY: ${{ github.event.pull_request.body }}
