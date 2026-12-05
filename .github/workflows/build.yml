@@ -1,0 +1,40 @@
+# The code gate on each pull request. The ruleset requires the job.
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+# A new push cancels the active run for the same pull request.
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    # Only a Windows runner builds net10.0-windows.
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Bunlay.slnx
+
+      - name: Build
+        run: dotnet build Bunlay.slnx -c Release --no-restore -warnaserror
+
+      - name: Test
+        run: dotnet test Bunlay.slnx -c Release --no-build
+
+      # The profile targets win-x64; the shared restore does not, so publish restores itself.
+      - name: Publish smoke test
+        run: dotnet publish src/Bunlay.App/Bunlay.App.csproj -p:PublishProfile=win-x64

@@ -1,0 +1,28 @@
+name: Bug
+description: The application does something wrong.
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happens, and what must happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: The steps that cause it, plus the version, logs, or screenshots.
+      placeholder: |
+        1. Start the application.
+        2. Activate 2 characters.
+        3. Drag 1 character to the screen edge.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: The conditions that close this issue.
+    validations:
+      required: true

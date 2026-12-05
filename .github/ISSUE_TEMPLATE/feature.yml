@@ -1,0 +1,20 @@
+name: Feature
+description: New work, a change, or a chore.
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What must change, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance
+      description: The conditions that close this issue.
+      placeholder: |
+        - The CI workflow runs on every pull request.
+        - All tests pass on the runner.
+    validations:
+      required: true
