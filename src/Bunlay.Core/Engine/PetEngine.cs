@@ -237,10 +237,19 @@ public sealed class PetEngine
         return true;
     }
 
-    /// <summary>Resumes the interrupted animation. The state duration
-    /// keeps running through a fidget.</summary>
+    /// <summary>Resumes the interrupted animation and restarts every
+    /// expired fidget timer, so fidgets do not chain back to back. The
+    /// state duration keeps running through a fidget.</summary>
     private void EndFidget()
     {
+        foreach (string name in _fidgetNames)
+        {
+            if (_fidgetCountdowns[name] <= 0)
+            {
+                FidgetSpec fidget = _fidgets[name];
+                _fidgetCountdowns[name] = Range(fidget.MinSeconds, fidget.MaxSeconds);
+            }
+        }
         AnimationSpec resumed = _manifest.Animations[_fidgetReturn!];
         _player.Play(resumed);
         AnimationName = _fidgetReturn!;

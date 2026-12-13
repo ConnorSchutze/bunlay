@@ -332,6 +332,41 @@ public sealed class PetEngineTests
     }
 
     [Fact]
+    public void FidgetEnd_RestartsTheOtherExpiredTimers()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["twitch"] = new("twitch.png", 2, 2, false, ["front"]),
+                ["blink"] = new("blink.png", 2, 2, false, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>(),
+            Fidgets = new Dictionary<string, FidgetSpec>
+            {
+                ["twitch"] = new(2, 20, ["idle"]),
+                ["blink"] = new(2.5, 25, ["idle"]),
+            },
+        };
+        // Scripted: the twitch timer rolls 2 s, the blink timer 2.5 s,
+        // idle 3 s. At 3 s both timers are expired; the twitch is more
+        // overdue and wins.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0));
+
+        engine.Advance(3);
+        Assert.Equal("twitch", engine.AnimationName);
+
+        // The 2-frame, 2 fps twitch ends after 1 s. The expired blink
+        // timer restarts to an unscripted 13.75 s instead of firing.
+        engine.Advance(1);
+        Assert.Equal("idle", engine.AnimationName);
+
+        engine.Advance(0.2);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
     public void Fidget_SkipsAnUnsupportedFacing()
     {
         CharacterManifest manifest = Manifest() with
