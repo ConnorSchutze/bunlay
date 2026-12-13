@@ -57,6 +57,7 @@ public sealed class ManifestLoaderTests : IDisposable
         Assert.Equal(8, walk.Fps);
         Assert.True(walk.Loop);
         Assert.Equal(["right", "left"], walk.Directions);
+        Assert.Null(walk.MirroredDirection);
         Assert.True(Path.IsPathRooted(walk.Sheet));
         BehaviorSpec behavior = manifest.Behaviors["walk"];
         Assert.Equal(0.3, behavior.Weight);
@@ -75,14 +76,16 @@ public sealed class ManifestLoaderTests : IDisposable
               "name": "fixture",
               "frameSize": [8, 8],
               "animations": {
-                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "loaf": { "sheet": "sprites/loaf.png", "frames": 1, "fps": 1 }
               },
-              "behaviors": { "idle": { "weight": 1 } }
+              "behaviors": { "loaf": { "weight": 1 } }
             }
             """,
-            ("sprites/idle.png", 8, 8));
+            ("sprites/idle.png", 8, 8),
+            ("sprites/loaf.png", 8, 8));
 
-        BehaviorSpec behavior = ManifestLoader.Load(dir).Behaviors["idle"];
+        BehaviorSpec behavior = ManifestLoader.Load(dir).Behaviors["loaf"];
 
         Assert.Equal(0, behavior.Speed);
         Assert.Equal(ManifestLoader.DefaultMinSeconds, behavior.MinSeconds);
@@ -122,12 +125,14 @@ public sealed class ManifestLoaderTests : IDisposable
               "name": "fixture",
               "frameSize": [8, 8],
               "animations": {
-                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "walk": { "sheet": "sprites/walk.png", "frames": 1, "fps": 1 }
               },
-              "behaviors": { "idle": { "weight": 1, "speed": 60 } }
+              "behaviors": { "walk": { "weight": 1, "speed": 60 } }
             }
             """,
-            ("sprites/idle.png", 8, 8));
+            ("sprites/idle.png", 8, 8),
+            ("sprites/walk.png", 8, 8));
 
         ManifestException error = Assert.Throws<ManifestException>(
             () => ManifestLoader.Load(dir));
@@ -233,6 +238,239 @@ public sealed class ManifestLoaderTests : IDisposable
         Assert.True(idle.Loop);
         Assert.Equal(["front"], idle.Directions);
         Assert.Equal(8, manifest.DisplaySize);
+        Assert.Equal(ManifestLoader.DefaultMinSeconds, manifest.Idle!.MinSeconds);
+        Assert.Equal(ManifestLoader.DefaultMaxSeconds, manifest.Idle.MaxSeconds);
+    }
+
+    [Fact]
+    public void Load_OneDrawnSide_SetsTheMirroredDirection()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "walk": { "sheet": "sprites/walk.png", "frames": 2, "fps": 8,
+                          "directions": ["left"] }
+              },
+              "behaviors": {
+                "walk": { "weight": 1, "speed": 60 }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/walk.png", 16, 8));
+
+        CharacterManifest manifest = ManifestLoader.Load(dir);
+        AnimationSpec walk = manifest.Animations["walk"];
+
+        Assert.Equal("right", walk.MirroredDirection);
+        Assert.True(walk.Supports("right"));
+        Assert.Equal(["left", "right"], walk.AllDirections);
+        Assert.Null(manifest.Animations["idle"].MirroredDirection);
+    }
+
+    [Fact]
+    public void Load_FidgetsAndIdleTiming_ReturnsTheValues()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "twitch": { "sheet": "sprites/twitch.png", "frames": 2, "fps": 4,
+                            "loop": false }
+              },
+              "behaviors": {
+                "idle": { "minSeconds": 10, "maxSeconds": 30 }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4, "behaviors": ["idle"] }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/twitch.png", 16, 8));
+
+        CharacterManifest manifest = ManifestLoader.Load(dir);
+
+        FidgetSpec twitch = manifest.Fidgets!["twitch"];
+        Assert.Equal(2, twitch.MinSeconds);
+        Assert.Equal(4, twitch.MaxSeconds);
+        Assert.Equal(["idle"], twitch.Behaviors);
+        Assert.Equal(10, manifest.Idle!.MinSeconds);
+        Assert.Equal(30, manifest.Idle.MaxSeconds);
+        Assert.False(manifest.Behaviors.ContainsKey("idle"));
+    }
+
+    [Fact]
+    public void Load_IdleBehaviorWithWeight_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "behaviors": {
+                "idle": { "weight": 1 }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("only minSeconds and maxSeconds apply", error.Message);
+    }
+
+    [Fact]
+    public void Load_FidgetWithoutBehaviors_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "twitch": { "sheet": "sprites/twitch.png", "frames": 2, "fps": 4,
+                            "loop": false }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4 }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/twitch.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("must name at least 1 behavior", error.Message);
+    }
+
+    [Fact]
+    public void Load_FidgetWithUnknownBehavior_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "twitch": { "sheet": "sprites/twitch.png", "frames": 2, "fps": 4,
+                            "loop": false }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4, "behaviors": ["loaf"] }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/twitch.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("unknown behavior \"loaf\"", error.Message);
+    }
+
+    [Fact]
+    public void Load_FidgetOnLoopingAnimation_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "twitch": { "sheet": "sprites/twitch.png", "frames": 2, "fps": 4 }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4, "behaviors": ["idle"] }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/twitch.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("must not loop", error.Message);
+    }
+
+    [Fact]
+    public void Load_FidgetWithoutAnimation_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4, "behaviors": ["idle"] }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("no animation has this name", error.Message);
+    }
+
+    [Fact]
+    public void Load_FidgetNameAlsoBehavior_Throws()
+    {
+        string dir = CreateCharacter(
+            """
+            {
+              "formatVersion": 1,
+              "name": "fixture",
+              "frameSize": [8, 8],
+              "animations": {
+                "idle": { "sheet": "sprites/idle.png", "frames": 1, "fps": 1 },
+                "twitch": { "sheet": "sprites/twitch.png", "frames": 2, "fps": 4,
+                            "loop": false }
+              },
+              "behaviors": {
+                "twitch": { "weight": 1 }
+              },
+              "fidgets": {
+                "twitch": { "minSeconds": 2, "maxSeconds": 4, "behaviors": ["idle"] }
+              }
+            }
+            """,
+            ("sprites/idle.png", 8, 8),
+            ("sprites/twitch.png", 16, 8));
+
+        ManifestException error = Assert.Throws<ManifestException>(
+            () => ManifestLoader.Load(dir));
+
+        Assert.Contains("also a behavior", error.Message);
     }
 
     [Fact]

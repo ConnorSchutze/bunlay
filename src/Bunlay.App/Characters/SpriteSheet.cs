@@ -5,11 +5,13 @@ using Bunlay.Core.Characters;
 
 namespace Bunlay.App.Characters;
 
-/// <summary>Cuts a character's sheets into single-frame bitmaps.</summary>
+/// <summary>Cuts a character's sheets into single-frame bitmaps. A
+/// mirrored direction comes from a horizontal flip of its drawn
+/// opposite.</summary>
 internal sealed class SpriteSheet
 {
     private readonly Dictionary<(string Animation, string Direction, int Frame),
-        CroppedBitmap> _frames = [];
+        BitmapSource> _frames = [];
 
     public SpriteSheet(CharacterManifest manifest)
     {
@@ -33,6 +35,18 @@ internal sealed class SpriteSheet
                         manifest.FrameHeight));
                     frame.Freeze();
                     _frames[(name, animation.Directions[row], column)] = frame;
+                }
+            }
+
+            if (animation.MirroredDirection is string mirrored)
+            {
+                string source = mirrored == "left" ? "right" : "left";
+                ScaleTransform flip = new(-1, 1);
+                for (int column = 0; column < animation.Frames; column++)
+                {
+                    TransformedBitmap frame = new(_frames[(name, source, column)], flip);
+                    frame.Freeze();
+                    _frames[(name, mirrored, column)] = frame;
                 }
             }
         }
