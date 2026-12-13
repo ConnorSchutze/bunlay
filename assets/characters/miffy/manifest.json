@@ -126,7 +126,7 @@
       "maxSeconds": 90
     },
     "spread": {
-      "weight": 1,
+      "weight": 2,
       "minSeconds": 25,
       "maxSeconds": 300
     },
