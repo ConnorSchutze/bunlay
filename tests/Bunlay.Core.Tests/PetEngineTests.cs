@@ -15,7 +15,8 @@ public sealed class PetEngineTests
         new Dictionary<string, BehaviorSpec>
         {
             ["walk"] = new(walkWeight, Speed: 60, MinSeconds: 1.5, MaxSeconds: 4),
-        });
+        },
+        Idle: new IdleSpec(3, 8));
 
     /// <summary>Returns the scripted values in order, then 0.5.</summary>
     private sealed class ScriptedRandom(params double[] values) : Random
@@ -300,6 +301,146 @@ public sealed class PetEngineTests
 
         Assert.Equal("loaf", engine.AnimationName);
         Assert.Equal("left", engine.Direction);
+    }
+
+    [Fact]
+    public void Fidget_InterruptsIdleThenReturns()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["twitch"] = new("twitch.png", 2, 2, false, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>(),
+            Fidgets = new Dictionary<string, FidgetSpec>
+            {
+                ["twitch"] = new(2, 2, ["idle"]),
+            },
+        };
+        // Scripted: the twitch timer is a fixed 2 s; idle 3 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0));
+
+        engine.Advance(2);
+        Assert.Equal("twitch", engine.AnimationName);
+        Assert.Equal("front", engine.Direction);
+
+        // The 2-frame, 2 fps twitch ends after 1 s.
+        engine.Advance(1);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void Fidget_SkipsAnUnsupportedFacing()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["twitch"] = new("twitch.png", 2, 2, false, ["left"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>(),
+            Fidgets = new Dictionary<string, FidgetSpec>
+            {
+                ["twitch"] = new(2, 2, ["idle"]),
+            },
+        };
+        // Scripted: the twitch timer is a fixed 2 s; idle 3 s. The pet
+        // faces front, and the twitch has no front row.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0));
+
+        engine.Advance(2);
+
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void Fidget_InterruptsAListedBehaviorThenResumesIt()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["loaf"] = new("loaf.png", 2, 2, true, ["front"]),
+                ["blink"] = new("blink.png", 2, 2, false, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["loaf"] = new(1, Speed: 0, MinSeconds: 10, MaxSeconds: 10),
+            },
+            Fidgets = new Dictionary<string, FidgetSpec>
+            {
+                ["blink"] = new(4, 40, ["loaf"]),
+            },
+        };
+        // Scripted: the first blink timer rolls 4 s; idle 3 s; the roll
+        // picks loaf. The timer resets to an unscripted 22 s.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0));
+
+        engine.Advance(3);
+        Assert.Equal("loaf", engine.AnimationName);
+
+        // The blink timer expires 1 s into the loaf.
+        engine.Advance(1);
+        Assert.Equal("blink", engine.AnimationName);
+
+        // The 2-frame, 2 fps blink ends after 1 s, and the loaf resumes.
+        engine.Advance(1);
+        Assert.Equal("loaf", engine.AnimationName);
+
+        // The 10 s loaf duration ran through the blink.
+        engine.Advance(8);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void NonLoopingBehavior_EndsWithItsClip()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["stretch"] = new("stretch.png", 2, 2, false, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["stretch"] = new(1, Speed: 0, MinSeconds: 5, MaxSeconds: 5),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks stretch.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0));
+
+        engine.Advance(3);
+        Assert.Equal("stretch", engine.AnimationName);
+
+        // The 2-frame, 2 fps stretch ends after 1 s, before the 5 s hold.
+        engine.Advance(1);
+        Assert.Equal("idle", engine.AnimationName);
+    }
+
+    [Fact]
+    public void MirroredSide_FacesTheGeneratedDirection()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["walk"] = new("walk.png", 4, 8, true, ["left"], "right"),
+            },
+        };
+        // Scripted: idle 3 s; the roll picks walk; the side roll picks right.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0.9));
+        engine.SetBounds(0, 1000);
+
+        engine.Advance(3);
+
+        Assert.Equal("walk", engine.AnimationName);
+        Assert.Equal("right", engine.Direction);
     }
 
     [Fact]

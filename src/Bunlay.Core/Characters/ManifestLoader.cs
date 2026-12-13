@@ -11,10 +11,10 @@ public static class ManifestLoader
     /// <summary>The animation every character must have.</summary>
     public const string RequiredAnimation = "idle";
 
-    /// <summary>The shortest behavior duration when the manifest omits it.</summary>
+    /// <summary>The shortest duration when a manifest entry omits it.</summary>
     public const double DefaultMinSeconds = 1.5;
 
-    /// <summary>The longest behavior duration when the manifest omits it.</summary>
+    /// <summary>The longest duration when a manifest entry omits it.</summary>
     public const double DefaultMaxSeconds = 4;
 
     private static readonly string[] AllowedDirections = ["front", "back", "left", "right"];
@@ -109,8 +109,31 @@ public static class ManifestLoader
         }
 
         Dictionary<string, BehaviorSpec> behaviors = [];
+        double idleMinSeconds = DefaultMinSeconds;
+        double idleMaxSeconds = DefaultMaxSeconds;
         foreach ((string name, BehaviorDto behavior) in dto.Behaviors ?? [])
         {
+            // The idle entry sets only the rest time between behaviors.
+            if (name == RequiredAnimation)
+            {
+                if (behavior.Weight != 0 || behavior.Speed != 0 || behavior.Then is not null)
+                {
+                    errors.Add($"Behavior \"{name}\": only minSeconds and "
+                        + "maxSeconds apply to idle.");
+                }
+                idleMinSeconds = behavior.MinSeconds ?? DefaultMinSeconds;
+                idleMaxSeconds = behavior.MaxSeconds ?? DefaultMaxSeconds;
+                if (double.IsNaN(idleMinSeconds) || idleMinSeconds <= 0)
+                {
+                    errors.Add($"Behavior \"{name}\": minSeconds must be greater than 0.");
+                }
+                else if (double.IsNaN(idleMaxSeconds) || idleMaxSeconds < idleMinSeconds)
+                {
+                    errors.Add($"Behavior \"{name}\": maxSeconds must not be "
+                        + "less than minSeconds.");
+                }
+                continue;
+            }
             int errorCountBefore = errors.Count;
             AnimationDto? animation = null;
             if (dto.Animations is null || !dto.Animations.TryGetValue(name, out animation))
@@ -164,6 +187,55 @@ public static class ManifestLoader
             }
         }
 
+        Dictionary<string, FidgetSpec> fidgets = [];
+        foreach ((string name, FidgetDto fidget) in dto.Fidgets ?? [])
+        {
+            int errorCountBefore = errors.Count;
+            if (dto.Animations is null
+                || !dto.Animations.TryGetValue(name, out AnimationDto? animation))
+            {
+                errors.Add($"Fidget \"{name}\": no animation has this name.");
+            }
+            else if (animation.Loop ?? true)
+            {
+                errors.Add($"Fidget \"{name}\": the animation must not loop, "
+                    + "so the fidget has an end.");
+            }
+            if (dto.Behaviors is not null && dto.Behaviors.ContainsKey(name))
+            {
+                errors.Add($"Fidget \"{name}\": the name is also a behavior. Use 1 role.");
+            }
+            if (double.IsNaN(fidget.MinSeconds) || fidget.MinSeconds <= 0)
+            {
+                errors.Add($"Fidget \"{name}\": minSeconds must be greater than 0.");
+            }
+            else if (double.IsNaN(fidget.MaxSeconds) || fidget.MaxSeconds < fidget.MinSeconds)
+            {
+                errors.Add($"Fidget \"{name}\": maxSeconds must not be less than minSeconds.");
+            }
+            if (fidget.Behaviors is not { Length: > 0 })
+            {
+                errors.Add($"Fidget \"{name}\": behaviors must name at least 1 behavior.");
+            }
+            else
+            {
+                foreach (string state in fidget.Behaviors)
+                {
+                    if (state != RequiredAnimation
+                        && (dto.Behaviors is null || !dto.Behaviors.ContainsKey(state)))
+                    {
+                        errors.Add($"Fidget \"{name}\": behaviors names the "
+                            + $"unknown behavior \"{state}\".");
+                    }
+                }
+            }
+            if (errors.Count == errorCountBefore)
+            {
+                fidgets[name] = new FidgetSpec(
+                    fidget.MinSeconds, fidget.MaxSeconds, fidget.Behaviors!);
+            }
+        }
+
         if (errors.Count > 0)
         {
             throw new ManifestException(characterDirectory, errors);
@@ -171,7 +243,8 @@ public static class ManifestLoader
 
         return new CharacterManifest(
             dto.FormatVersion, dto.Name!, frameWidth, frameHeight,
-            displaySize, animations, behaviors);
+            displaySize, animations, behaviors, fidgets,
+            new IdleSpec(idleMinSeconds, idleMaxSeconds));
     }
 
     private static AnimationSpec? ValidateAnimation(
@@ -260,7 +333,14 @@ public static class ManifestLoader
         {
             return null;
         }
-        return new AnimationSpec(sheetPath!, dto.Frames, dto.Fps, dto.Loop ?? true, directions);
+
+        // A single drawn side gives the opposite side through a flip.
+        bool left = directions.Contains("left");
+        bool right = directions.Contains("right");
+        string? mirrored = left == right ? null : (left ? "right" : "left");
+
+        return new AnimationSpec(
+            sheetPath!, dto.Frames, dto.Fps, dto.Loop ?? true, directions, mirrored);
     }
 
     private sealed record ManifestDto(
@@ -269,7 +349,8 @@ public static class ManifestLoader
         int[]? FrameSize,
         Dictionary<string, AnimationDto>? Animations,
         Dictionary<string, BehaviorDto>? Behaviors,
-        int? DisplaySize = null);
+        int? DisplaySize = null,
+        Dictionary<string, FidgetDto>? Fidgets = null);
 
     private sealed record AnimationDto(
         string? Sheet,
@@ -284,4 +365,9 @@ public static class ManifestLoader
         double? MinSeconds = null,
         double? MaxSeconds = null,
         string? Then = null);
+
+    private sealed record FidgetDto(
+        double MinSeconds,
+        double MaxSeconds,
+        string[]? Behaviors = null);
 }

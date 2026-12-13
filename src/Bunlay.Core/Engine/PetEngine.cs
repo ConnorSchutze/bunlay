@@ -6,12 +6,13 @@ namespace Bunlay.Core.Engine;
 /// <summary>Decides what the pet does, and where it stands.</summary>
 public sealed class PetEngine
 {
-    private const double MinIdleSeconds = 3;
-    private const double MaxIdleSeconds = 8;
-
     private readonly CharacterManifest _manifest;
     private readonly Random _random;
     private readonly AnimationPlayer _player;
+    private readonly IReadOnlyDictionary<string, FidgetSpec> _fidgets;
+    private readonly IdleSpec _idle;
+    private readonly string[] _fidgetNames;
+    private readonly Dictionary<string, double> _fidgetCountdowns = [];
 
     private bool _acting;
     private bool _held;
@@ -20,6 +21,9 @@ public sealed class PetEngine
     private double _speed;
     private int _moveSign;
     private string? _then;
+    private string? _behavior;
+    private string? _fidget;
+    private string? _fidgetReturn;
     private double _remainingSeconds;
     private double _minX;
     private double _maxX = double.MaxValue;
@@ -30,6 +34,15 @@ public sealed class PetEngine
         _random = random;
         _player = new AnimationPlayer(
             manifest.Animations[ManifestLoader.RequiredAnimation]);
+        _fidgets = manifest.Fidgets ?? new Dictionary<string, FidgetSpec>();
+        _idle = manifest.Idle ?? new IdleSpec(
+            ManifestLoader.DefaultMinSeconds, ManifestLoader.DefaultMaxSeconds);
+        _fidgetNames = [.. _fidgets.Keys];
+        foreach (string name in _fidgetNames)
+        {
+            FidgetSpec fidget = _fidgets[name];
+            _fidgetCountdowns[name] = Range(fidget.MinSeconds, fidget.MaxSeconds);
+        }
         StartIdle();
     }
 
@@ -122,15 +135,35 @@ public sealed class PetEngine
         {
             return;
         }
+        // A fidget blocks every other switch until the clip ends.
+        if (_fidget is not null)
+        {
+            _remainingSeconds -= seconds;
+            if (_player.Finished)
+            {
+                EndFidget();
+            }
+            return;
+        }
         if (_then is not null && _player.Finished)
         {
             PlayThen();
+        }
+        // A behavior with no follow animation ends with its clip.
+        if (_acting && _then is null && _player.Finished)
+        {
+            StartIdle();
+            return;
         }
         if (_speed > 0)
         {
             Move(seconds);
         }
         _remainingSeconds -= seconds;
+        if (TryStartFidget(seconds))
+        {
+            return;
+        }
         if (_remainingSeconds <= 0)
         {
             if (_acting)
@@ -148,7 +181,7 @@ public sealed class PetEngine
     private void StartIdle()
     {
         EnterIdle();
-        _remainingSeconds = Range(MinIdleSeconds, MaxIdleSeconds) / _activity;
+        _remainingSeconds = Range(_idle.MinSeconds, _idle.MaxSeconds) / _activity;
     }
 
     /// <summary>Shows the idle animation and stops movement. The facing
@@ -158,12 +191,62 @@ public sealed class PetEngine
         AnimationSpec idle = _manifest.Animations[ManifestLoader.RequiredAnimation];
         _player.Play(idle);
         AnimationName = ManifestLoader.RequiredAnimation;
-        Direction = idle.Directions.Contains(Direction)
-            ? Direction
-            : idle.Directions[0];
+        Direction = idle.Supports(Direction) ? Direction : idle.Directions[0];
         _acting = false;
         _speed = 0;
         _then = null;
+        _behavior = null;
+        _fidget = null;
+        _fidgetReturn = null;
+    }
+
+    /// <summary>Counts the fidget timers down and starts the one most
+    /// overdue. A fired fidget outside its behaviors, or without a row
+    /// for the current facing, is skipped, and its timer restarts.</summary>
+    /// <returns>True when a fidget starts.</returns>
+    private bool TryStartFidget(double seconds)
+    {
+        string? due = null;
+        double mostOverdue = 0;
+        foreach (string name in _fidgetNames)
+        {
+            double remaining = _fidgetCountdowns[name] - seconds;
+            _fidgetCountdowns[name] = remaining;
+            if (remaining <= 0 && remaining <= mostOverdue)
+            {
+                due = name;
+                mostOverdue = remaining;
+            }
+        }
+        if (due is null)
+        {
+            return false;
+        }
+        FidgetSpec fidget = _fidgets[due];
+        _fidgetCountdowns[due] = Range(fidget.MinSeconds, fidget.MaxSeconds);
+        string state = _behavior ?? ManifestLoader.RequiredAnimation;
+        AnimationSpec animation = _manifest.Animations[due];
+        if (!fidget.Behaviors.Contains(state) || !animation.Supports(Direction))
+        {
+            return false;
+        }
+        _fidgetReturn = AnimationName;
+        _player.Play(animation);
+        AnimationName = due;
+        _fidget = due;
+        return true;
+    }
+
+    /// <summary>Resumes the interrupted animation. The state duration
+    /// keeps running through a fidget.</summary>
+    private void EndFidget()
+    {
+        AnimationSpec resumed = _manifest.Animations[_fidgetReturn!];
+        _player.Play(resumed);
+        AnimationName = _fidgetReturn!;
+        Direction = resumed.Supports(Direction) ? Direction : resumed.Directions[0];
+        _fidget = null;
+        _fidgetReturn = null;
     }
 
     /// <summary>Picks the next behavior by weight.</summary>
@@ -201,8 +284,8 @@ public sealed class PetEngine
         }
         if (behavior.Speed > 0)
         {
-            bool left = animation.Directions.Contains("left");
-            bool right = animation.Directions.Contains("right");
+            bool left = animation.Supports("left");
+            bool right = animation.Supports("right");
             if (!left && !right)
             {
                 return false;
@@ -215,15 +298,16 @@ public sealed class PetEngine
         }
         else
         {
-            Direction = animation.Directions.Count == 1
-                ? animation.Directions[0]
-                : animation.Directions[
-                    (int)(_random.NextDouble() * animation.Directions.Count)];
+            Direction = animation.AllDirections.Count == 1
+                ? animation.AllDirections[0]
+                : animation.AllDirections[
+                    (int)(_random.NextDouble() * animation.AllDirections.Count)];
             _speed = 0;
         }
         _player.Play(animation);
         AnimationName = name;
         _acting = true;
+        _behavior = name;
         _then = behavior.Then;
         _remainingSeconds = Range(behavior.MinSeconds, behavior.MaxSeconds);
         return true;
@@ -236,7 +320,7 @@ public sealed class PetEngine
         AnimationSpec animation = _manifest.Animations[_then!];
         _player.Play(animation);
         AnimationName = _then!;
-        Direction = animation.Directions.Contains(Direction)
+        Direction = animation.Supports(Direction)
             ? Direction
             : animation.Directions[0];
         _then = null;
@@ -262,7 +346,7 @@ public sealed class PetEngine
     private void Turn(int sign)
     {
         string direction = sign < 0 ? "left" : "right";
-        if (!_player.Animation.Directions.Contains(direction))
+        if (!_player.Animation.Supports(direction))
         {
             StartIdle();
             return;
