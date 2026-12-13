@@ -2,115 +2,81 @@
   "formatVersion": 1,
   "name": "Miffy",
   "frameSize": [
-    256,
-    256
+    32,
+    32
   ],
-  "displaySize": 142,
+  "displaySize": 128,
   "animations": {
     "idle": {
       "sheet": "sprites/idle.png",
-      "frames": 2,
-      "fps": 2,
+      "frames": 1,
+      "fps": 1,
       "loop": true,
       "directions": [
         "front",
-        "right",
-        "left"
+        "left",
+        "back"
       ]
     },
-    "walk": {
-      "sheet": "sprites/walk.png",
-      "frames": 4,
-      "fps": 8,
-      "loop": true,
-      "directions": [
-        "right",
-        "left"
-      ]
-    },
-    "hop": {
-      "sheet": "sprites/hop.png",
-      "frames": 4,
-      "fps": 8,
-      "loop": true,
-      "directions": [
-        "right",
-        "left"
-      ]
-    },
-    "run": {
-      "sheet": "sprites/run.png",
-      "frames": 4,
-      "fps": 10,
-      "loop": true,
-      "directions": [
-        "right",
-        "left"
-      ]
-    },
-    "loaf": {
-      "sheet": "sprites/loaf.png",
-      "frames": 2,
-      "fps": 2,
-      "loop": true,
-      "directions": [
-        "front"
-      ]
-    },
-    "spread": {
-      "sheet": "sprites/spread.png",
+    "sway": {
+      "sheet": "sprites/sway.png",
       "frames": 3,
       "fps": 2,
       "loop": false,
       "directions": [
         "front",
-        "back",
-        "right",
+        "left",
+        "back"
+      ]
+    },
+    "twitch": {
+      "sheet": "sprites/twitch.png",
+      "frames": 3,
+      "fps": 4,
+      "loop": false,
+      "directions": [
+        "front",
         "left"
       ]
     },
-    "lay": {
-      "sheet": "sprites/lay.png",
-      "frames": 2,
-      "fps": 2,
-      "loop": true,
+    "blink": {
+      "sheet": "sprites/blink.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
       "directions": [
         "front",
-        "back",
-        "right",
         "left"
       ]
     }
   },
   "behaviors": {
-    "walk": {
-      "weight": 0.25,
-      "speed": 60,
+    "idle": {
+      "minSeconds": 20,
+      "maxSeconds": 90
+    }
+  },
+  "fidgets": {
+    "twitch": {
       "minSeconds": 1.5,
-      "maxSeconds": 4
+      "maxSeconds": 3,
+      "behaviors": [
+        "idle"
+      ]
     },
-    "hop": {
-      "weight": 0.2,
-      "speed": 45,
-      "minSeconds": 2,
-      "maxSeconds": 5
+    "sway": {
+      "minSeconds": 4,
+      "maxSeconds": 9,
+      "behaviors": [
+        "idle"
+      ]
     },
-    "run": {
-      "weight": 0.1,
-      "speed": 90,
-      "minSeconds": 1,
-      "maxSeconds": 2.5
-    },
-    "loaf": {
-      "weight": 0.2,
-      "minSeconds": 6,
-      "maxSeconds": 15
-    },
-    "spread": {
-      "weight": 0.15,
-      "minSeconds": 8,
-      "maxSeconds": 20,
-      "then": "lay"
+    "blink": {
+      "minSeconds": 45,
+      "maxSeconds": 75,
+      "behaviors": [
+        "idle"
+      ]
     }
   }
 }
