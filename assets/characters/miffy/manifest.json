@@ -5,7 +5,7 @@
     32,
     32
   ],
-  "displaySize": 128,
+  "displaySize": 142,
   "animations": {
     "idle": {
       "sheet": "sprites/idle.png",
