@@ -1,6 +1,7 @@
 using System.Windows;
 using Bunlay.App.Characters;
 using Bunlay.App.Settings;
+using Bunlay.App.Updates;
 using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
@@ -45,6 +46,18 @@ public partial class App : Application
             _trayIcon.ShowNotification(failures.Count == 1
                 ? "1 character failed to load."
                 : $"{failures.Count} characters failed to load.");
+        }
+        _ = OfferUpdateWhenFoundAsync();
+    }
+
+    /// <summary>Offers the update in the tray when a newer release
+    /// exists.</summary>
+    private async Task OfferUpdateWhenFoundAsync()
+    {
+        ReleaseInfo? release = await Updater.CheckAsync();
+        if (release is not null)
+        {
+            _trayIcon?.OfferUpdate(release);
         }
     }
 
