@@ -1,5 +1,6 @@
 name: Bug
 description: The application does something wrong.
+labels: [bug]
 body:
   - type: textarea
     id: description
