@@ -1,5 +1,6 @@
 name: Feature
 description: New work, a change, or a chore.
+labels: [enhancement]
 body:
   - type: textarea
     id: description

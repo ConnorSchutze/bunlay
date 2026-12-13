@@ -4,12 +4,13 @@ name: Build
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 
 permissions: {}
 
 # A new push cancels the active run for the same pull request.
 concurrency:
-  group: build-${{ github.event.pull_request.number }}
+  group: build-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:

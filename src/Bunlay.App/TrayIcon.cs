@@ -2,6 +2,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using Bunlay.App.Settings;
+using Bunlay.App.Updates;
 using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
@@ -10,11 +11,13 @@ namespace Bunlay.App;
 public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
+    private readonly ContextMenuStrip _menu;
 
     public TrayIcon(PetHost host, AppSettings settings,
         IReadOnlyList<CharacterManifest> characters, Action save)
     {
         ContextMenuStrip menu = new();
+        _menu = menu;
 
         ToolStripMenuItem character =
             BuildCharacterMenu(host, settings, characters, save);
@@ -141,6 +144,28 @@ public sealed class TrayIcon : IDisposable
             submenu.DropDownItems.Add(item);
         }
         return submenu;
+    }
+
+    /// <summary>Adds the update entry to the menu and announces it.</summary>
+    public void OfferUpdate(ReleaseInfo release)
+    {
+        ToolStripMenuItem update = new($"Update to {release.Version}");
+        update.Click += async (_, _) =>
+        {
+            update.Enabled = false;
+            try
+            {
+                await Updater.DownloadAndInstallAsync(release);
+            }
+            catch (Exception)
+            {
+                update.Enabled = true;
+                ShowNotification("The update download failed.");
+            }
+        };
+        _menu.Items.Insert(0, update);
+        _menu.Items.Insert(1, new ToolStripSeparator());
+        ShowNotification($"Version {release.Version} is ready to install.");
     }
 
     /// <summary>Shows a short notification near the tray.</summary>

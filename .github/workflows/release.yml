@@ -1,0 +1,77 @@
+# The release button. A manual run tags main, builds the installer,
+# and publishes the release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "The version step"
+        type: choice
+        options: [major, minor, patch]
+        default: patch
+        required: true
+
+# The workflow pushes the tag and uploads the release.
+permissions:
+  contents: write
+
+jobs:
+  check:
+    # A release starts from main only.
+    if: github.ref == 'refs/heads/main'
+    name: Final check
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: check
+    name: Build and release
+    # Only a Windows runner builds net10.0-windows.
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+        with:
+          # The version target reads the tag history.
+          fetch-depth: 0
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The tag stays local until the build succeeds.
+      - name: Compute the version and create the local tag
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          $latest = git tag --list "v[0-9]*" --sort=-version:refname |
+            Select-Object -First 1
+          if (-not $latest) { $latest = "v0.0.0" }
+          $v = [version]$latest.TrimStart("v")
+          $next = switch ($env:BUMP) {
+            "major" { "{0}.0.0" -f ($v.Major + 1) }
+            "minor" { "{0}.{1}.0" -f $v.Major, ($v.Minor + 1) }
+            "patch" { "{0}.{1}.{2}" -f $v.Major, $v.Minor, ($v.Build + 1) }
+          }
+          git tag "v$next"
+          echo "VERSION=$next" >> $env:GITHUB_ENV
+
+      - name: Publish
+        run: dotnet publish src/Bunlay.App/Bunlay.App.csproj -p:PublishProfile=win-x64
+
+      - name: Build the installer
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=$env:VERSION" installer\bunlay.iss
+
+      - name: Push the tag
+        run: git push origin "v$env:VERSION"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v$env:VERSION"
+          (Get-Item installer\output\BunlaySetup-*.exe).FullName
+          --title "v$env:VERSION" --generate-notes --verify-tag

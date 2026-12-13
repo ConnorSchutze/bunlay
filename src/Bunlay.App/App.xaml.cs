@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Threading;
 using Bunlay.App.Characters;
 using Bunlay.App.Settings;
+using Bunlay.App.Updates;
 using Bunlay.Core.Characters;
 
 namespace Bunlay.App;
@@ -9,6 +11,7 @@ public partial class App : Application
 {
     private TrayIcon? _trayIcon;
     private PetHost? _host;
+    private DispatcherTimer? _updateTimer;
 
     /// <summary>Loads the characters, then shows the pets and the tray
     /// icon.</summary>
@@ -45,6 +48,22 @@ public partial class App : Application
             _trayIcon.ShowNotification(failures.Count == 1
                 ? "1 character failed to load."
                 : $"{failures.Count} characters failed to load.");
+        }
+        _ = OfferUpdateWhenFoundAsync();
+        _updateTimer = new DispatcherTimer { Interval = AppInfo.UpdateCheckInterval };
+        _updateTimer.Tick += (_, _) => _ = OfferUpdateWhenFoundAsync();
+        _updateTimer.Start();
+    }
+
+    /// <summary>Offers the update in the tray when a newer release
+    /// exists, then stops the repeated check.</summary>
+    private async Task OfferUpdateWhenFoundAsync()
+    {
+        ReleaseInfo? release = await Updater.CheckAsync();
+        if (release is not null)
+        {
+            _updateTimer?.Stop();
+            _trayIcon?.OfferUpdate(release);
         }
     }
 
