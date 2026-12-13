@@ -18,8 +18,8 @@
         "back"
       ]
     },
-    "sway": {
-      "sheet": "sprites/sway.png",
+    "idle_sway": {
+      "sheet": "sprites/idle_sway.png",
       "frames": 3,
       "fps": 2,
       "loop": false,
@@ -29,8 +29,8 @@
         "back"
       ]
     },
-    "twitch": {
-      "sheet": "sprites/twitch.png",
+    "idle_twitch": {
+      "sheet": "sprites/idle_twitch.png",
       "frames": 3,
       "fps": 4,
       "loop": false,
@@ -39,13 +39,83 @@
         "left"
       ]
     },
-    "blink": {
-      "sheet": "sprites/blink.png",
+    "idle_blink": {
+      "sheet": "sprites/idle_blink.png",
       "frames": 4,
       "fps": 8,
       "loop": false,
       "directions": [
         "front",
+        "left"
+      ]
+    },
+    "spread": {
+      "sheet": "sprites/spread.png",
+      "frames": 1,
+      "fps": 1,
+      "loop": true,
+      "directions": [
+        "front",
+        "left",
+        "back"
+      ]
+    },
+    "spread_twitch": {
+      "sheet": "sprites/spread_twitch.png",
+      "frames": 3,
+      "fps": 4,
+      "loop": false,
+      "directions": [
+        "front",
+        "left"
+      ]
+    },
+    "spread_blink": {
+      "sheet": "sprites/spread_blink.png",
+      "frames": 4,
+      "fps": 8,
+      "loop": false,
+      "directions": [
+        "front",
+        "left"
+      ]
+    },
+    "loaf": {
+      "sheet": "sprites/loaf.png",
+      "frames": 1,
+      "fps": 1,
+      "loop": true,
+      "directions": [
+        "front",
+        "left"
+      ]
+    },
+    "loaf_twitch": {
+      "sheet": "sprites/loaf_twitch.png",
+      "frames": 3,
+      "fps": 4,
+      "loop": false,
+      "directions": [
+        "front",
+        "left"
+      ]
+    },
+    "loaf_sleep": {
+      "sheet": "sprites/loaf_sleep.png",
+      "frames": 4,
+      "fps": 1,
+      "loop": false,
+      "directions": [
+        "front",
+        "left"
+      ]
+    },
+    "hop": {
+      "sheet": "sprites/hop_left.png",
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "directions": [
         "left"
       ]
     }
@@ -54,28 +124,72 @@
     "idle": {
       "minSeconds": 20,
       "maxSeconds": 90
+    },
+    "spread": {
+      "weight": 1,
+      "minSeconds": 25,
+      "maxSeconds": 300
+    },
+    "loaf": {
+      "weight": 1,
+      "minSeconds": 25,
+      "maxSeconds": 300
+    },
+    "hop": {
+      "weight": 3,
+      "speed": 50,
+      "minSeconds": 1.5,
+      "maxSeconds": 4
     }
   },
   "fidgets": {
-    "twitch": {
+    "idle_twitch": {
       "minSeconds": 1.5,
       "maxSeconds": 3,
       "behaviors": [
         "idle"
       ]
     },
-    "sway": {
+    "idle_sway": {
       "minSeconds": 4,
       "maxSeconds": 9,
       "behaviors": [
         "idle"
       ]
     },
-    "blink": {
+    "idle_blink": {
       "minSeconds": 45,
       "maxSeconds": 75,
       "behaviors": [
         "idle"
+      ]
+    },
+    "spread_twitch": {
+      "minSeconds": 1.5,
+      "maxSeconds": 3,
+      "behaviors": [
+        "spread"
+      ]
+    },
+    "spread_blink": {
+      "minSeconds": 45,
+      "maxSeconds": 75,
+      "behaviors": [
+        "spread"
+      ]
+    },
+    "loaf_twitch": {
+      "minSeconds": 1.5,
+      "maxSeconds": 3,
+      "behaviors": [
+        "loaf"
+      ]
+    },
+    "loaf_sleep": {
+      "minSeconds": 60,
+      "maxSeconds": 120,
+      "behaviors": [
+        "loaf"
       ]
     }
   }
