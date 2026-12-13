@@ -1,0 +1,38 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- A version from the command line wins. -->
+    <VersionFromCommandLine>$(Version)</VersionFromCommandLine>
+    <!-- The version already holds the git hash. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- The latest v* git tag sets the version. -->
+  <Target Name="SetVersionFromGit"
+          BeforeTargets="GetAssemblyVersion"
+          Condition="'$(VersionFromCommandLine)' == ''">
+
+    <!-- The build continues when git or a tag is absent. -->
+    <Exec Command="git describe --tags --long --dirty --always --match v[0-9]*"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          EchoOff="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitDescribe" />
+      <Output TaskParameter="ExitCode" PropertyName="GitDescribeExitCode" />
+    </Exec>
+
+    <PropertyGroup>
+      <GitDescribe Condition="'$(GitDescribeExitCode)' != '0'"></GitDescribe>
+      <_GitBaseVersion>$([System.Text.RegularExpressions.Regex]::Match('$(GitDescribe)', '^v(\d+\.\d+\.\d+)').Groups[1].Value)</_GitBaseVersion>
+      <_GitBaseVersion Condition="'$(_GitBaseVersion)' == ''">0.0.0</_GitBaseVersion>
+      <Version>$(_GitBaseVersion)</Version>
+      <!-- The full describe string marks a dev build. -->
+      <InformationalVersion>$(GitDescribe)</InformationalVersion>
+      <InformationalVersion Condition="'$(InformationalVersion)' == ''">0.0.0-unknown</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+</Project>
