@@ -27,4 +27,18 @@ public sealed class SettingDefinitionTests
     {
         Assert.Equal(1, Definition.Sanitize(double.NaN));
     }
+
+    [Fact]
+    public void Clamp_ValueOutsideRange_ReturnsTheNearestBound()
+    {
+        Assert.Equal(0.2, Definition.Clamp(-5));
+        Assert.Equal(3, Definition.Clamp(100));
+        Assert.Equal(0.5, Definition.Clamp(0.5));
+    }
+
+    [Fact]
+    public void Clamp_NotANumber_ReturnsTheDefault()
+    {
+        Assert.Equal(1, Definition.Clamp(double.NaN));
+    }
 }

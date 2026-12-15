@@ -54,4 +54,21 @@ public sealed record CharacterManifest(
     IReadOnlyDictionary<string, AnimationSpec> Animations,
     IReadOnlyDictionary<string, BehaviorSpec> Behaviors,
     IReadOnlyDictionary<string, FidgetSpec>? Fidgets = null,
-    IdleSpec? Idle = null);
+    IdleSpec? Idle = null)
+{
+    // Absorbs the floating-point error of DisplaySize * scale.
+    private const double WholeTolerance = 0.000001;
+
+    /// <summary>Checks 1 window scale against the art resolution.</summary>
+    /// <returns>True when every art pixel renders at 1 whole screen
+    /// size, so the pixels look even.</returns>
+    public bool RendersClean(double scale)
+    {
+        double width = DisplaySize * scale / FrameWidth;
+        double height = DisplaySize * scale / FrameHeight;
+        return width >= 1 && IsWhole(width) && IsWhole(height);
+    }
+
+    private static bool IsWhole(double value) =>
+        Math.Abs(value - Math.Round(value)) < WholeTolerance;
+}
