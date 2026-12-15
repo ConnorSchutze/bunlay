@@ -21,10 +21,23 @@ internal static class SettingsStore
     /// <returns>The safe settings.</returns>
     private static AppSettings Sanitize(AppSettings settings)
     {
-        settings.Activity = SettingDefinitions.Activity.Sanitize(settings.Activity);
-        settings.Scale = SettingDefinitions.Scale.Sanitize(settings.Scale);
         settings.Opacity = SettingDefinitions.Opacity.Sanitize(settings.Opacity);
         settings.ActiveCharacters?.RemoveAll(string.IsNullOrWhiteSpace);
+        settings.Theme = settings.Theme is "light" or "dark"
+            ? settings.Theme : "system";
+        Dictionary<string, CharacterSettings> characters =
+            new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string name, CharacterSettings character) in settings.Characters)
+        {
+            if (string.IsNullOrWhiteSpace(name) || character is null)
+            {
+                continue;
+            }
+            character.Activity = SettingDefinitions.Activity.Sanitize(character.Activity);
+            character.Scale = SettingDefinitions.Scale.Sanitize(character.Scale);
+            characters[name] = character;
+        }
+        settings.Characters = characters;
         return settings;
     }
 }

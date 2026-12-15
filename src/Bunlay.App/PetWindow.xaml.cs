@@ -3,7 +3,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using Bunlay.App.Characters;
 using Bunlay.App.Interop;
-using Bunlay.App.Settings;
 using Bunlay.Core.Characters;
 using Bunlay.Core.Engine;
 
@@ -11,11 +10,13 @@ namespace Bunlay.App;
 
 public partial class PetWindow : Window
 {
-    // The window size at scale 1; the manifest sets it at attach.
+    // The window size at scale 1. The manifest sets it at attach.
     private double _baseSize = 256;
 
     private IntPtr _handle;
-    private AppSettings? _settings;
+    private double _activity = 1;
+    private double _scale = 1;
+    private double _opacity = 1;
     private SpriteSheet? _sprites;
     private PetEngine? _engine;
     private (string Animation, string Direction, int Frame) _shown = ("", "", -1);
@@ -29,16 +30,21 @@ public partial class PetWindow : Window
     /// <summary>The start distance from the right work-area corner.</summary>
     public double StartOffset { get; set; }
 
+    /// <summary>The attached character.</summary>
+    public CharacterManifest? Manifest { get; private set; }
+
     /// <summary>Turns click-through on or off for this window.</summary>
     public void SetClickThrough(bool enabled)
     {
         WindowServices.SetClickThrough(_handle, enabled);
     }
 
-    /// <summary>Applies the stored settings when the window loads.</summary>
-    public void ApplySettings(AppSettings settings)
+    /// <summary>Stores the start values. The load applies them.</summary>
+    public void ApplySettings(double activity, double scale, double opacity)
     {
-        _settings = settings;
+        _activity = activity;
+        _scale = scale;
+        _opacity = opacity;
     }
 
     /// <summary>Pauses or resumes the pet.</summary>
@@ -50,12 +56,14 @@ public partial class PetWindow : Window
     /// <summary>Sets how lively the pet is.</summary>
     public void SetActivity(double activity)
     {
+        _activity = activity;
         _engine?.Activity = activity;
     }
 
     /// <summary>Scales the window. The bottom edge stays in place.</summary>
     public void SetScale(double scale)
     {
+        _scale = scale;
         double bottom = Top + Height;
         Width = _baseSize * scale;
         Height = _baseSize * scale;
@@ -67,6 +75,7 @@ public partial class PetWindow : Window
     /// <summary>Sets the window opacity.</summary>
     public void SetOpacity(double opacity)
     {
+        _opacity = opacity;
         Opacity = opacity;
     }
 
@@ -75,12 +84,13 @@ public partial class PetWindow : Window
     public void AttachCharacter(CharacterManifest manifest)
     {
         PetEngine? previous = _engine;
+        Manifest = manifest;
         _baseSize = manifest.DisplaySize;
         _sprites = new SpriteSheet(manifest);
         _engine = new PetEngine(manifest, new Random());
         if (previous is not null)
         {
-            SetScale(_settings?.Scale ?? 1);
+            SetScale(_scale);
             _engine.SetPosition(Left);
             _engine.Paused = previous.Paused;
             _engine.Activity = previous.Activity;
@@ -109,12 +119,9 @@ public partial class PetWindow : Window
         }
         _engine.SetBounds(area.Left, area.Right - Width);
         _engine.SetPosition(Left);
-        if (_settings is not null)
-        {
-            SetActivity(_settings.Activity);
-            SetScale(_settings.Scale);
-            SetOpacity(_settings.Opacity);
-        }
+        SetActivity(_activity);
+        SetScale(_scale);
+        SetOpacity(_opacity);
     }
 
     /// <summary>Advances the behavior and applies its outputs.</summary>
@@ -132,7 +139,7 @@ public partial class PetWindow : Window
         ShowCurrentFrame();
     }
 
-    /// <summary>Updates the image when the frame changed.</summary>
+    /// <summary>Updates the image when the frame changes.</summary>
     private void ShowCurrentFrame()
     {
         (string Animation, string Direction, int Frame) frame =
@@ -145,7 +152,8 @@ public partial class PetWindow : Window
         _shown = frame;
     }
 
-    /// <summary>Holds the pet, moves it with the mouse, then releases it.</summary>
+    /// <summary>Holds the pet while the mouse drags it. The release puts
+    /// the engine at the drop position.</summary>
     private void OnDragStart(object sender, MouseButtonEventArgs e)
     {
         _engine?.Hold();
