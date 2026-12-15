@@ -160,12 +160,25 @@ public sealed class PetEngineTests
     }
 
     [Fact]
-    public void Activity_RejectsZeroAndBelow()
+    public void Activity_RejectsNegativeAndNotANumber()
     {
         PetEngine engine = new(Manifest(), new ScriptedRandom(0));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.Activity = double.NaN);
+    }
+
+    [Fact]
+    public void Activity_Zero_KeepsThePetIdle()
+    {
+        PetEngine engine = new(Manifest(), new ScriptedRandom(0));
+        engine.SetBounds(0, 1000);
+        engine.Activity = 0;
+        engine.Release();
+
+        engine.Advance(1000);
+
+        Assert.Equal("idle", engine.AnimationName);
     }
 
     [Fact]

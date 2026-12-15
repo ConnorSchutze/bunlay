@@ -85,15 +85,16 @@ public sealed class PetEngine
     }
 
     /// <summary>How lively the pet is. 1 is normal; a higher value
-    /// shortens the rests between actions.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is not
-    /// above 0.</exception>
+    /// shortens the rests between actions. 0 makes the next rest endless,
+    /// so the pet stays idle; the fidgets continue.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative
+    /// or not a number.</exception>
     public double Activity
     {
         get => _activity;
         set
         {
-            if (double.IsNaN(value) || value <= 0)
+            if (double.IsNaN(value) || value < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(value));
             }
