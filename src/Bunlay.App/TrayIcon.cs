@@ -70,7 +70,7 @@ public sealed class TrayIcon : IDisposable
         Theme.Palette palette = Theme.For(Theme.IsDark(_settings.Theme));
         Media.SolidColorBrush text = Theme.Brush(palette.Text);
         Media.SolidColorBrush hover = Theme.Brush(palette.PopupHover);
-        menu.Background = Theme.Brush(palette.Popup);
+        menu.Background = Theme.Brush(palette.Content);
         menu.BorderBrush = Theme.Brush(palette.Border);
         menu.Foreground = text;
         System.Windows.Style row =

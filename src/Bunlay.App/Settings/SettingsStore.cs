@@ -17,11 +17,16 @@ internal static class SettingsStore
     /// <summary>Saves the settings. A failed save changes nothing.</summary>
     public static void Save(AppSettings settings) => Store.Save(settings);
 
-    /// <summary>Replaces out-of-range values with the defaults.</summary>
+    /// <summary>Replaces out-of-range values with the defaults, and
+    /// clamps the manifest changes.</summary>
     /// <returns>The safe settings.</returns>
     private static AppSettings Sanitize(AppSettings settings)
     {
         settings.Opacity = SettingDefinitions.Opacity.Sanitize(settings.Opacity);
+        settings.SizeMultiplier =
+            SettingDefinitions.SizeMultiplier.Sanitize(settings.SizeMultiplier);
+        settings.ActivityMultiplier =
+            SettingDefinitions.ActivityMultiplier.Sanitize(settings.ActivityMultiplier);
         settings.ActiveCharacters?.RemoveAll(string.IsNullOrWhiteSpace);
         settings.Theme = settings.Theme is "light" or "dark"
             ? settings.Theme : "system";
@@ -33,11 +38,72 @@ internal static class SettingsStore
             {
                 continue;
             }
-            character.Activity = SettingDefinitions.Activity.Sanitize(character.Activity);
-            character.Scale = SettingDefinitions.Scale.Sanitize(character.Scale);
+            SanitizeCharacter(character);
             characters[name] = character;
         }
         settings.Characters = characters;
         return settings;
     }
+
+    /// <summary>Clamps the values of 1 character.</summary>
+    private static void SanitizeCharacter(CharacterSettings character)
+    {
+        character.Activity = SettingDefinitions.Activity.Sanitize(character.Activity);
+        character.Scale = SettingDefinitions.Scale.Sanitize(character.Scale);
+        character.DisplayName = string.IsNullOrWhiteSpace(character.DisplayName)
+            ? null : character.DisplayName.Trim();
+        if (character.DisplaySize is int size)
+        {
+            character.DisplaySize = (int)SettingDefinitions.DisplaySize.Clamp(size);
+        }
+        character.IdleMinSeconds = ClampOrNull(
+            character.IdleMinSeconds, SettingDefinitions.Seconds);
+        character.IdleMaxSeconds = ClampOrNull(
+            character.IdleMaxSeconds, SettingDefinitions.Seconds);
+        Dictionary<string, BehaviorOverride> behaviors =
+            new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string key, BehaviorOverride entry) in character.Behaviors)
+        {
+            if (string.IsNullOrWhiteSpace(key) || entry is null)
+            {
+                continue;
+            }
+            entry.DisplayName = string.IsNullOrWhiteSpace(entry.DisplayName)
+                ? null : entry.DisplayName.Trim();
+            entry.Weight = ClampOrNull(entry.Weight, SettingDefinitions.Weight);
+            entry.MinSeconds = ClampOrNull(entry.MinSeconds, SettingDefinitions.Seconds);
+            entry.MaxSeconds = ClampOrNull(entry.MaxSeconds, SettingDefinitions.Seconds);
+            if (!entry.IsEmpty)
+            {
+                behaviors[key] = entry;
+            }
+        }
+        character.Behaviors = behaviors;
+        Dictionary<string, FidgetOverride> fidgets =
+            new(StringComparer.OrdinalIgnoreCase);
+        foreach ((string key, FidgetOverride entry) in character.Fidgets)
+        {
+            if (string.IsNullOrWhiteSpace(key) || entry is null)
+            {
+                continue;
+            }
+            entry.DisplayName = string.IsNullOrWhiteSpace(entry.DisplayName)
+                ? null : entry.DisplayName.Trim();
+            entry.Behaviors?.RemoveAll(string.IsNullOrWhiteSpace);
+            entry.MinSeconds = ClampOrNull(entry.MinSeconds, SettingDefinitions.Seconds);
+            entry.MaxSeconds = ClampOrNull(entry.MaxSeconds, SettingDefinitions.Seconds);
+            if (!entry.IsEmpty)
+            {
+                fidgets[key] = entry;
+            }
+        }
+        character.Fidgets = fidgets;
+    }
+
+    /// <summary>Clamps 1 stored change into a definition's range.</summary>
+    /// <returns>The clamped value, or null for a null or broken value.</returns>
+    private static double? ClampOrNull(double? value, SettingDefinition definition) =>
+        value is double number && !double.IsNaN(number)
+            ? definition.Clamp(number)
+            : null;
 }

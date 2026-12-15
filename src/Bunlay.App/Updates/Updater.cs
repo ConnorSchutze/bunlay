@@ -19,22 +19,31 @@ public static partial class Updater
     [GeneratedRegex(@"^v(\d+\.\d+\.\d+)-0-g[0-9a-f]+$")]
     private static partial Regex ReleaseVersionPattern();
 
-    /// <summary>Checks GitHub for a release above the current version.</summary>
+    /// <summary>The newer release that the last check found, or null.</summary>
+    public static ReleaseInfo? FoundRelease { get; private set; }
+
+    /// <summary>When the last check reached GitHub, or null before the
+    /// first reached check.</summary>
+    public static DateTime? LastCheck { get; private set; }
+
+    /// <summary>Checks GitHub for a release above the current version.
+    /// A dev build runs the check but never finds a release.</summary>
     /// <returns>The newer release, or null. A dev build, a current
     /// version, and every failure give null.</returns>
     public static async Task<ReleaseInfo?> CheckAsync()
     {
-        if (GetReleaseVersion() is not Version current)
-        {
-            return null;
-        }
+        Version? current = GetReleaseVersion();
         try
         {
             using HttpClient client = CreateClient(TimeSpan.FromSeconds(10));
             string json = await client.GetStringAsync(
                 $"https://api.github.com/repos/{AppInfo.Repository}/releases/latest");
+            LastCheck = DateTime.Now;
             ReleaseInfo? latest = ParseRelease(json);
-            return latest is not null && latest.Version > current ? latest : null;
+            FoundRelease = latest is not null && current is not null
+                && latest.Version > current
+                ? latest : null;
+            return FoundRelease;
         }
         catch (Exception)
         {

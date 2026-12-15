@@ -12,6 +12,9 @@ public static class WindowServices
     // DWMWA_USE_IMMERSIVE_DARK_MODE.
     private const int ImmersiveDarkMode = 20;
 
+    // DWMWA_CAPTION_COLOR.
+    private const int CaptionColor = 35;
+
     /// <summary>Removes the window from the Alt-Tab list.</summary>
     public static void HideFromAltTab(IntPtr handle)
     {
@@ -34,6 +37,17 @@ public static class WindowServices
     {
         int value = dark ? 1 : 0;
         _ = DwmSetWindowAttribute(handle, ImmersiveDarkMode,
+            ref value, sizeof(int));
+    }
+
+    /// <summary>Paints the title bar in 1 color. Windows 10 ignores the
+    /// call.</summary>
+    public static void SetTitleBarColor(IntPtr handle,
+        System.Windows.Media.Color color)
+    {
+        // The attribute takes the channels in blue-green-red order.
+        int value = color.R | (color.G << 8) | (color.B << 16);
+        _ = DwmSetWindowAttribute(handle, CaptionColor,
             ref value, sizeof(int));
     }
 

@@ -24,6 +24,8 @@ public static class Theme
     public const string RestartGlyph = "";
     public const string PowerGlyph = "";
     public const string CharactersGlyph = "";
+    public const string SyncGlyph = "";
+    public const string CompletedGlyph = "";
 
     // The spacing scale unit, in device-independent units, 1/96 inch.
     private const double SpaceUnit = 4;
@@ -70,16 +72,34 @@ public static class Theme
     public static Win.Thickness MenuSeparatorMargin =>
         new(0, Space(1.5), 0, Space(1.5));
 
+    /// <summary>The text size of the menu window. It is larger than the
+    /// tray menu text.</summary>
+    public static double WindowTextSize => Win.SystemFonts.MenuFontSize * WindowTextEm;
+    private const double WindowTextEm = 1.3;
+
+    /// <summary>The corner of the content area, where it meets the side
+    /// panel and the title bar.</summary>
+    public static Win.CornerRadius ContentCorner => new(Space(2), 0, 0, 0);
+
+    /// <summary>The corner radius of 1 settings section card.</summary>
+    public static Win.CornerRadius CardCorner => new(Space(1.5));
+
+    /// <summary>The space between a section card edge and its rows.</summary>
+    public static Win.Thickness SectionPadding => new(Space(1));
+
+    /// <summary>The corner radius of 1 row inside a section card.</summary>
+    public static Win.CornerRadius CardRowCorner => new(Space(1));
+
+    /// <summary>The space inside 1 row of a section card.</summary>
+    public static Win.Thickness CardRowPadding =>
+        new(Space(3), Space(2.25), Space(3), Space(2.25));
+
     // The badge diameter as a fraction of the tray icon side.
     public const float BadgeFraction = 0.45f;
 
     // The state colors.
     public static readonly Media.Color Success = Media.Color.FromRgb(0xA0, 0xCA, 0x92);
     public static readonly Media.Color Info = Media.Color.FromRgb(0, 120, 212);
-    public static readonly Media.Color Accent = Media.Color.FromRgb(240, 148, 138);
-
-    /// <summary>The accent color as a frozen brush.</summary>
-    public static readonly Media.SolidColorBrush AccentBrush = Frozen(Accent);
 
     /// <summary>The surface colors of 1 theme.</summary>
     public sealed record Palette(
@@ -89,18 +109,20 @@ public static class Theme
         Media.Color Hover,
         Media.Color Selected,
         Media.Color Border,
-        Media.Color Popup,
-        Media.Color PopupHover);
+        Media.Color PopupHover,
+        Media.Color Card,
+        Media.Color CardHover);
 
     public static readonly Palette Dark = new(
         Sidebar: Media.Color.FromRgb(0x15, 0x16, 0x19),
-        Content: Media.Color.FromRgb(0x20, 0x22, 0x26),
+        Content: Media.Color.FromRgb(0x2D, 0x2D, 0x2D),
         Text: Media.Color.FromRgb(0xE6, 0xE6, 0xE6),
         Hover: Media.Color.FromRgb(0x23, 0x25, 0x2A),
         Selected: Media.Color.FromRgb(0x2E, 0x31, 0x38),
         Border: Media.Color.FromRgb(0x3E, 0x3E, 0x3E),
-        Popup: Media.Color.FromRgb(0x2D, 0x2D, 0x2D),
-        PopupHover: Media.Color.FromRgb(0x56, 0x56, 0x56));
+        PopupHover: Media.Color.FromRgb(0x56, 0x56, 0x56),
+        Card: Media.Color.FromRgb(0x33, 0x33, 0x33),
+        CardHover: Media.Color.FromRgb(0x3A, 0x3A, 0x3A));
 
     public static readonly Palette Light = new(
         Sidebar: Media.Color.FromRgb(0xE3, 0xE5, 0xE8),
@@ -109,8 +131,9 @@ public static class Theme
         Hover: Media.Color.FromRgb(0xD7, 0xDA, 0xDE),
         Selected: Media.Color.FromRgb(0xC9, 0xCC, 0xD2),
         Border: Media.Color.FromRgb(0xE1, 0xE2, 0xE5),
-        Popup: Media.Color.FromRgb(0xFF, 0xFF, 0xFF),
-        PopupHover: Media.Color.FromRgb(0xDD, 0xE0, 0xE5));
+        PopupHover: Media.Color.FromRgb(0xDD, 0xE0, 0xE5),
+        Card: Media.Color.FromRgb(0xF6, 0xF7, 0xF9),
+        CardHover: Media.Color.FromRgb(0xEF, 0xF1, 0xF4));
 
     /// <summary>Picks the palette of 1 theme.</summary>
     /// <returns>The palette.</returns>
