@@ -54,18 +54,13 @@ public sealed class PetHost(AppSettings settings)
         }
     }
 
-    /// <summary>Closes the character's window. The last close stops the
-    /// timer.</summary>
+    /// <summary>Closes the character's window and returns its memory. The
+    /// last close stops the timer.</summary>
     public void Deactivate(string name)
     {
-        if (!_windows.Remove(name, out PetWindow? window))
+        if (CloseWindow(name))
         {
-            return;
-        }
-        window.Close();
-        if (_windows.Count == 0)
-        {
-            _timer?.Stop();
+            ReleaseMemory();
         }
     }
 
@@ -85,8 +80,9 @@ public sealed class PetHost(AppSettings settings)
             }
             foreach (CharacterManifest manifest in _parked)
             {
-                Deactivate(manifest.Name);
+                CloseWindow(manifest.Name);
             }
+            ReleaseMemory();
         }
         else
         {
@@ -96,6 +92,37 @@ public sealed class PetHost(AppSettings settings)
             }
             _parked.Clear();
         }
+    }
+
+    /// <summary>Closes the character's window. The last close stops the
+    /// timer.</summary>
+    /// <returns>True when a window closed.</returns>
+    private bool CloseWindow(string name)
+    {
+        if (!_windows.Remove(name, out PetWindow? window))
+        {
+            return false;
+        }
+        window.Close();
+        if (_windows.Count == 0)
+        {
+            _timer?.Stop();
+        }
+        return true;
+    }
+
+    /// <summary>Runs a collection after the dispatcher finishes the close
+    /// work. The decoded sprites hold native memory until the finalizers
+    /// run.</summary>
+    private static void ReleaseMemory()
+    {
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ContextIdle,
+            static () =>
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            });
     }
 
     /// <summary>Pauses or resumes every pet.</summary>
