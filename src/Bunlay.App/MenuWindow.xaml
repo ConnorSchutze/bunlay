@@ -6,7 +6,8 @@
         Title="Bunlay" Width="980" Height="680"
         MinWidth="640" MinHeight="460"
         FontSize="{x:Static app:Theme.WindowTextSize}"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True" Drop="OnDrop">
     <Window.Resources>
         <Style x:Key="PaneTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="22" />
@@ -228,6 +229,23 @@
                                                            Description="Multiplies the activity of every pet." />
                                 </Border>
                             </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource SectionCard}">
+                            <Border Style="{StaticResource HoverRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="Import a character" />
+                                        <TextBlock Style="{StaticResource RowDescription}"
+                                                   Text="A character is a folder or a zip archive with a manifest file and the art. Drop it on this window, or browse for it." />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" VerticalAlignment="Center"
+                                            Content="Browse" Click="OnImportBrowse" />
+                                </Grid>
+                            </Border>
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="CharacterPane" Visibility="Collapsed">
