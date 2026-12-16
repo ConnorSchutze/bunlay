@@ -22,14 +22,14 @@ public partial class MenuWindow : Window
 {
     private readonly PetHost _host;
     private readonly AppSettings _settings;
-    private readonly IReadOnlyList<CharacterManifest> _characters;
+    private readonly List<CharacterManifest> _characters;
     private readonly Action _save;
     private IntPtr _handle;
     private string? _pickedName;
     private bool _syncing = true;
 
     public MenuWindow(PetHost host, AppSettings settings,
-        IReadOnlyList<CharacterManifest> characters, Action save)
+        List<CharacterManifest> characters, Action save)
     {
         _host = host;
         _settings = settings;
@@ -137,6 +137,96 @@ public partial class MenuWindow : Window
         {
             CharacterPicker.SelectedIndex = 0;
         }
+    }
+
+    /// <summary>Asks for a character file and imports it.</summary>
+    private void OnImportBrowse(object sender, RoutedEventArgs e)
+    {
+        Microsoft.Win32.OpenFileDialog dialog = new()
+        {
+            Title = "Import character",
+            Filter = "Character (manifest.json, *.zip)|manifest.json;*.zip",
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            ImportPath(dialog.FileName);
+        }
+    }
+
+    /// <summary>Imports every dropped path.</summary>
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+        {
+            foreach (string path in paths)
+            {
+                ImportPath(path);
+            }
+        }
+    }
+
+    /// <summary>Imports 1 character and shows the pet. A failed import
+    /// shows its errors and changes nothing.</summary>
+    private void ImportPath(string path)
+    {
+        try
+        {
+            CharacterManifest manifest = Install(path);
+            _characters.Add(manifest);
+            _settings.ActiveCharacters ??= [];
+            _settings.ActiveCharacters.Add(manifest.Name);
+            _save();
+            _host.Activate(manifest);
+            ShowNewCharacter(manifest);
+        }
+        catch (ManifestException exception)
+        {
+            MessageBox.Show(this,
+                FormatFailure(path, exception.Errors), AppInfo.Name);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, AppInfo.Name);
+        }
+    }
+
+    /// <summary>Routes 1 path to the matching import.</summary>
+    /// <returns>The manifest of the installed character.</returns>
+    /// <exception cref="ImportException">The path is not a character
+    /// folder, a manifest file, or a zip archive.</exception>
+    private CharacterManifest Install(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            return CharacterImporter.Import(path, _characters);
+        }
+        if (string.Equals(Path.GetFileName(path), "manifest.json",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return CharacterImporter.Import(
+                Path.GetDirectoryName(path)!, _characters);
+        }
+        if (string.Equals(Path.GetExtension(path), ".zip",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return CharacterImporter.ImportArchive(path, _characters);
+        }
+        throw new ImportException(
+            "The path is not a character folder, a manifest file, or a zip archive.");
+    }
+
+    /// <summary>Formats 1 broken character for display.</summary>
+    /// <returns>The path and its errors as a list.</returns>
+    private static string FormatFailure(string path, IReadOnlyList<string> errors) =>
+        $"The character at '{path}' is not valid:" + Environment.NewLine
+        + "- " + string.Join(Environment.NewLine + "- ", errors);
+
+    /// <summary>Shows a character that arrived while the window was open,
+    /// and picks it.</summary>
+    private void ShowNewCharacter(CharacterManifest manifest)
+    {
+        RebuildPicker();
+        CharacterPicker.SelectedItem = DisplayOf(manifest);
     }
 
     /// <summary>The name this window shows for 1 character.</summary>

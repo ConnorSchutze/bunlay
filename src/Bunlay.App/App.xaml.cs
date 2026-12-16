@@ -26,15 +26,8 @@ public partial class App : Application
         ThemeMode = Theme.IsDark(settings.Theme)
             ? ThemeMode.Dark : ThemeMode.Light;
 #pragma warning restore WPF0001
-        List<string> failures = [];
-        List<CharacterManifest> available = LoadCharacters(failures);
-        if (available.Count == 0)
-        {
-            ShowFatalError(failures);
-            Shutdown();
-            return;
-        }
-        if (settings.ActiveCharacters is null)
+        List<CharacterManifest> available = LoadCharacters();
+        if (settings.ActiveCharacters is null && available.Count > 0)
         {
             settings.ActiveCharacters = [.. available.Select(c => c.Name)];
             SettingsStore.Save(settings);
@@ -44,8 +37,8 @@ public partial class App : Application
         _host = new PetHost(settings);
         foreach (CharacterManifest manifest in available)
         {
-            if (settings.ActiveCharacters.Contains(
-                manifest.Name, StringComparer.OrdinalIgnoreCase))
+            if (settings.ActiveCharacters?.Contains(
+                manifest.Name, StringComparer.OrdinalIgnoreCase) == true)
             {
                 _host.Activate(manifest);
             }
@@ -85,9 +78,8 @@ public partial class App : Application
     }
 
     /// <summary>Loads every installed character.</summary>
-    /// <returns>The valid manifests. A broken character adds 1 entry to
-    /// the failures list.</returns>
-    private static List<CharacterManifest> LoadCharacters(List<string> failures)
+    /// <returns>The valid manifests. A broken character is skipped.</returns>
+    private static List<CharacterManifest> LoadCharacters()
     {
         List<CharacterManifest> available = [];
         foreach (string directory in CharacterLocator.FindAll())
@@ -96,31 +88,12 @@ public partial class App : Application
             {
                 available.Add(ManifestLoader.Load(directory));
             }
-            catch (ManifestException exception)
+            catch (ManifestException)
             {
-                failures.Add(FormatFailure(directory, exception.Errors));
             }
         }
         return available;
     }
-
-    /// <summary>Shows the error that explains the shutdown.</summary>
-    private static void ShowFatalError(List<string> failures)
-    {
-        string message = "No valid character is installed. The application closes.";
-        if (failures.Count > 0)
-        {
-            message += Environment.NewLine + Environment.NewLine
-                + string.Join(Environment.NewLine + Environment.NewLine, failures);
-        }
-        MessageBox.Show(message, AppInfo.Name);
-    }
-
-    /// <summary>Formats 1 broken character for display.</summary>
-    /// <returns>The folder and its errors as a list.</returns>
-    private static string FormatFailure(string directory, IReadOnlyList<string> errors) =>
-        $"The character at '{directory}' is not valid:" + Environment.NewLine
-        + "- " + string.Join(Environment.NewLine + "- ", errors);
 
     /// <summary>Releases the tray icon.</summary>
     protected override void OnExit(ExitEventArgs e)

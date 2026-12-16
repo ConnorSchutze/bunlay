@@ -49,6 +49,10 @@ public sealed class PetEngine
     /// <summary>The animation to show now.</summary>
     public string AnimationName { get; private set; } = ManifestLoader.RequiredAnimation;
 
+    /// <summary>The behavior that runs now, or idle between behaviors. A
+    /// fidget or a follow animation does not change the state.</summary>
+    public string State => _behavior ?? ManifestLoader.RequiredAnimation;
+
     /// <summary>The direction row to show now.</summary>
     public string Direction { get; private set; } = "front";
 

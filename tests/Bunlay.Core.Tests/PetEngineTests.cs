@@ -445,6 +445,48 @@ public sealed class PetEngineTests
     }
 
     [Fact]
+    public void State_HoldsTheBehaviorThroughAFidget()
+    {
+        CharacterManifest manifest = Manifest() with
+        {
+            Animations = new Dictionary<string, AnimationSpec>
+            {
+                ["idle"] = new("idle.png", 2, 2, true, ["front"]),
+                ["loaf"] = new("loaf.png", 2, 2, true, ["front"]),
+                ["blink"] = new("blink.png", 2, 2, false, ["front"]),
+            },
+            Behaviors = new Dictionary<string, BehaviorSpec>
+            {
+                ["loaf"] = new(1, Speed: 0, MinSeconds: 10, MaxSeconds: 10),
+            },
+            Fidgets = new Dictionary<string, FidgetSpec>
+            {
+                ["blink"] = new(4, 40, ["loaf"]),
+            },
+        };
+        // Scripted: the blink timer rolls 4 s; idle 3 s; the roll picks loaf.
+        PetEngine engine = new(manifest, new ScriptedRandom(0, 0, 0));
+
+        Assert.Equal("idle", engine.State);
+
+        engine.Advance(3);
+        Assert.Equal("loaf", engine.State);
+
+        // The blink fires 1 s into the loaf. The state stays loaf.
+        engine.Advance(1);
+        Assert.Equal("blink", engine.AnimationName);
+        Assert.Equal("loaf", engine.State);
+
+        // The 2-frame, 2 fps blink ends after 1 s. The state stays loaf.
+        engine.Advance(1);
+        Assert.Equal("loaf", engine.State);
+
+        // The 10 s loaf ends, and the state returns to idle.
+        engine.Advance(8);
+        Assert.Equal("idle", engine.State);
+    }
+
+    [Fact]
     public void NonLoopingBehavior_EndsWithItsClip()
     {
         CharacterManifest manifest = Manifest() with
