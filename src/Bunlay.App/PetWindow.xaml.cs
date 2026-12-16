@@ -19,6 +19,7 @@ public partial class PetWindow : Window
     private double _opacity = 1;
     private SpriteSheet? _sprites;
     private PetEngine? _engine;
+    private string _loadedState = "";
     private (string Animation, string Direction, int Frame) _shown = ("", "", -1);
 
     public PetWindow()
@@ -96,6 +97,8 @@ public partial class PetWindow : Window
             _engine.Activity = previous.Activity;
         }
         _shown = ("", "", -1);
+        _loadedState = "";
+        SyncSpriteGroup();
         ShowCurrentFrame();
     }
 
@@ -132,11 +135,24 @@ public partial class PetWindow : Window
             return;
         }
         _engine.Advance(seconds);
+        SyncSpriteGroup();
         if (!_engine.Held)
         {
             Left = _engine.X;
         }
         ShowCurrentFrame();
+    }
+
+    /// <summary>Loads the sprite group of the engine state when the
+    /// state changes.</summary>
+    private void SyncSpriteGroup()
+    {
+        if (_engine!.State == _loadedState)
+        {
+            return;
+        }
+        _loadedState = _engine.State;
+        _sprites!.LoadState(_loadedState);
     }
 
     /// <summary>Updates the image when the frame changes.</summary>
